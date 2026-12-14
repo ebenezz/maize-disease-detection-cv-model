@@ -1,0 +1,58 @@
+{
+  "Healthy": {
+    "display_name": "Healthy",
+    "severity": "none",
+    "summary": "Leaf appears healthy with uniform green coloration and no visible lesions or pustules.",
+    "symptoms": [
+      "Uniform green leaf blade",
+      "No necrotic spots, stripes, or powdery pustules"
+    ],
+    "treatment": [
+      "No chemical treatment needed.",
+      "Continue regular scouting every 5–7 days, especially after warm, humid weather.",
+      "Maintain balanced fertilization and proper field drainage."
+    ]
+  },
+  "Common Rust": {
+    "display_name": "Common Rust",
+    "severity": "moderate",
+    "summary": "Fungal infection (Puccinia sorghi) producing small, cinnamon-brown pustules on both leaf surfaces.",
+    "symptoms": [
+      "Small, elongated cinnamon-brown pustules scattered on upper and lower leaf surfaces",
+      "Pustules rupture to release powdery rust-colored spores"
+    ],
+    "treatment": [
+      "Monitor spread; mild infections on mature plants rarely need spraying.",
+      "If severe in young or susceptible maize, apply a recommended fungicide (e.g., azoxystrobin or propiconazole) per local label.",
+      "Plant rust-resistant maize hybrids next season."
+    ]
+  },
+  "Gray Leaf Spot": {
+    "display_name": "Gray Leaf Spot",
+    "severity": "high",
+    "summary": "Fungal disease (Cercospora zeae-maydis) causing rectangular gray-to-tan lesions restricted by leaf veins.",
+    "symptoms": [
+      "Narrow, rectangular, tan-to-gray lesions bounded by parallel leaf veins",
+      "Lesions may merge and blight large portions of lower leaves first"
+    ],
+    "treatment": [
+      "Apply a foliar fungicide (strobilurin or triazole mix) if lesions reach the ear leaf before silking/grain fill.",
+      "Rotate maize with non-host crops (e.g., soybean or legumes) to reduce residue inoculum.",
+      "Till or manage infected crop debris and choose tolerant hybrids."
+    ]
+  },
+  "Northern Leaf Blight": {
+    "display_name": "Northern Leaf Blight",
+    "severity": "high",
+    "summary": "Fungal disease (Exserohilum turcicum) forming long, cigar-shaped gray-green to tan lesions.",
+    "symptoms": [
+      "Large (2.5–15 cm), elliptical, cigar-shaped gray-green or tan lesions",
+      "Dark olive-gray spore growth may appear in lesions during humid weather"
+    ],
+    "treatment": [
+      "Apply a labeled fungicide early if disease is active on upper leaves before tasseling.",
+      "Remove or plow under heavily infected residue after harvest.",
+      "Use resistant maize varieties and practice 1–2 year crop rotation."
+    ]
+  }
+}

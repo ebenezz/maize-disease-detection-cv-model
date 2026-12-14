@@ -1,0 +1,7 @@
+[tool.pyrefly]
+python-interpreter-path = "ml/.venv/bin/python"
+python-version = "3.12"
+
+[tool.pyrefly.errors]
+untyped-import = false
+

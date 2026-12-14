@@ -1,0 +1,27 @@
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Datasets & large raw files
+data/raw/
+data/processed/
+*.zip
+*.tar.gz
+
+# Trained model artifacts (keep labels.txt & metadata tracked)
+*.h5
+*.keras
+*.tflite
+*.pb
+ml/checkpoints/
+ml/logs/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

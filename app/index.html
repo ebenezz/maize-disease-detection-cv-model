@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maize Leaf Doctor</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <h1>Maize Leaf Doctor</h1>
+      <p class="subtitle">Early maize disease screening, treatment advice &amp; field map log</p>
+    </div>
+    <span class="mode-badge" id="modelStatusBadge">Demo Mode</span>
+  </header>
+
+  <main class="container">
+    <!-- Camera & Image Capture -->
+    <section class="card" aria-labelledby="capture-heading">
+      <h2 id="capture-heading">1. Capture or Upload Leaf Photo</h2>
+      <p class="hint">Hold the leaf flat in bright, even light. Avoid harsh shadows.</p>
+
+      <div class="capture-actions">
+        <label class="btn btn-primary" for="cameraFileInput">
+          Take Photo (Phone Camera)
+        </label>
+        <input
+          id="cameraFileInput"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          hidden
+        />
+
+        <button type="button" class="btn btn-secondary" id="toggleWebcamBtn">
+          Use Live Camera
+        </button>
+      </div>
+
+      <div class="live-camera-wrap hidden" id="liveCameraWrap">
+        <video id="webcamVideo" autoplay playsinline muted></video>
+        <div class="webcam-controls">
+          <button type="button" class="btn btn-primary" id="snapPhotoBtn">Capture Frame</button>
+          <button type="button" class="btn btn-ghost" id="stopWebcamBtn">Close Camera</button>
+        </div>
+      </div>
+
+      <div class="preview-wrap" id="previewWrap">
+        <img id="leafPreview" alt="Captured maize leaf preview" class="hidden" />
+        <p id="previewPlaceholder" class="placeholder-text">No leaf photo selected yet.</p>
+      </div>
+
+      <div class="analyze-row">
+        <button type="button" class="btn btn-accent" id="analyzeBtn" disabled>
+          Analyze Leaf
+        </button>
+        <select id="demoClassSelect" class="demo-select" aria-label="Demo class override">
+          <option value="auto">Demo: Random / Auto</option>
+          <option value="Healthy">Demo: Healthy</option>
+          <option value="Common Rust">Demo: Common Rust</option>
+          <option value="Gray Leaf Spot">Demo: Gray Leaf Spot</option>
+          <option value="Northern Leaf Blight">Demo: Northern Leaf Blight</option>
+          <option value="low_conf">Demo: Low Confidence</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Diagnosis & Treatment Advice -->
+    <section class="card hidden" id="resultCard" aria-labelledby="result-heading">
+      <div class="result-header">
+        <h2 id="result-heading">2. Diagnosis &amp; Treatment</h2>
+        <span class="severity-pill" id="severityPill">—</span>
+      </div>
+
+      <div class="diagnosis-summary">
+        <div>
+          <div class="disease-name" id="diseaseName">—</div>
+          <div class="confidence-text" id="confidenceText">Confidence: —</div>
+        </div>
+      </div>
+
+      <div class="warning-box hidden" id="lowConfidenceWarning">
+        <strong>Uncertain prediction:</strong> Please retake the photo closer to the leaf in better natural light.
+      </div>
+
+      <p class="summary-text" id="diseaseSummary"></p>
+
+      <div class="advice-columns">
+        <div>
+          <h3>Key Symptoms</h3>
+          <ul id="symptomsList"></ul>
+        </div>
+        <div>
+          <h3>Recommended Action</h3>
+          <ul id="treatmentList"></ul>
+        </div>
+      </div>
+
+      <div class="log-actions">
+        <button type="button" class="btn btn-primary" id="logLocationBtn">
+          Log Detection on Map (GPS)
+        </button>
+        <span class="gps-status" id="gpsStatus"></span>
+      </div>
+    </section>
+
+    <!-- Field Map Log -->
+    <section class="card" aria-labelledby="map-heading">
+      <div class="map-header">
+        <h2 id="map-heading">3. Field Detection Map</h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="clearLogsBtn">Clear Log</button>
+      </div>
+      <div id="fieldMap" class="field-map"></div>
+      <ul class="log-list" id="logList"></ul>
+    </section>
+  </main>
+
+  <canvas id="captureCanvas" hidden></canvas>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <script src="./app.js"></script>
+</body>
+</html>
