@@ -1,0 +1,172 @@
+"""Integration tests for Maize Leaf Doctor FastAPI backend."""
+
+import io
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from backend import config
+from backend.auth import hash_password
+from backend.db import init_db
+from backend.main import app
+
+
+@pytest.fixture()
+def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    db_file = tmp_path / "test_maize.db"
+    advice_file = tmp_path / "treatment_advice.json"
+    advice_file.write_text(
+        (Path(__file__).resolve().parent.parent / "data" / "treatment_advice.json").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(config, "DB_PATH", db_file)
+    monkeypatch.setattr(config, "ADVICE_PATH", advice_file)
+    monkeypatch.setattr(config, "MODEL_PATH", tmp_path / "missing.tflite")
+    init_db(hash_password, db_file)
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def _login(client: TestClient, email: str, password: str) -> dict[str, str]:
+    res = client.post("/auth/login", json={"email": email, "password": password})
+    assert res.status_code == 200
+    token = res.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _make_png(rgb: tuple[int, int, int]) -> bytes:
+    img = Image.new("RGB", (64, 64), color=rgb)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_rbac_enforcement(client: TestClient) -> None:
+    farmer_headers = _login(client, "farmer@maize.local", "farmer123")
+    agro_headers = _login(client, "agronomist@maize.local", "agro123")
+    admin_headers = _login(client, "admin@maize.local", "admin123")
+
+    assert client.get("/analytics").status_code == 401
+    assert client.get("/analytics", headers=farmer_headers).status_code == 403
+    assert client.get("/review-queue", headers=farmer_headers).status_code == 403
+    assert client.get("/admin/users", headers=agro_headers).status_code == 403
+
+    assert client.get("/review-queue", headers=agro_headers).status_code == 200
+    assert client.get("/analytics", headers=admin_headers).status_code == 200
+    assert len(client.get("/admin/users", headers=admin_headers).json()) == 3
+
+
+def test_predict_log_sync_and_agronomist_review_flow(client: TestClient) -> None:
+    farmer_headers = _login(client, "farmer@maize.local", "farmer123")
+    agro_headers = _login(client, "agronomist@maize.local", "agro123")
+    admin_headers = _login(client, "admin@maize.local", "admin123")
+
+    # Green leaf heuristic -> Healthy
+    res = client.post(
+        "/predict",
+        headers=farmer_headers,
+        files={"file": ("leaf.png", _make_png((30, 160, 40)), "image/png")},
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["label"] == "Healthy"
+    assert data["is_uncertain"] is False
+    assert data["advice"]["display_name"] == "Healthy"
+
+    # Low-confidence demo override -> Uncertain (< 0.65)
+    low_res = client.post(
+        "/predict",
+        headers=farmer_headers,
+        files={"file": ("dark.png", _make_png((20, 20, 20)), "image/png")},
+        data={"demo_override": "low_conf"},
+    )
+    assert low_res.status_code == 200
+    low_data = low_res.json()
+    assert low_data["is_uncertain"] is True
+    assert low_data["confidence"] < 0.65
+
+    # Offline batch sync with idempotent client_id
+    sync_payload = {
+        "items": [
+            {
+                "disease": low_data["label"],
+                "confidence": low_data["confidence"],
+                "is_uncertain": True,
+                "lat": 9.03,
+                "lng": 38.74,
+                "notes": "Captured in shade",
+                "client_id": "offline-uuid-1",
+            },
+            {
+                "disease": "Healthy",
+                "confidence": 0.91,
+                "is_uncertain": False,
+                "lat": 9.04,
+                "lng": 38.75,
+                "client_id": "offline-uuid-2",
+            },
+        ]
+    }
+    first_sync = client.post("/logs/sync", headers=farmer_headers, json=sync_payload)
+    assert first_sync.status_code == 200
+    assert first_sync.json()["synced_count"] == 2
+
+    # Repeat sync with same client_ids must not duplicate rows
+    client.post("/logs/sync", headers=farmer_headers, json=sync_payload)
+    all_logs = client.get("/logs", headers=admin_headers).json()
+    assert len(all_logs) == 2
+
+    # Pending review queue contains the uncertain scan
+    queue = client.get("/review-queue?status=pending_review", headers=agro_headers).json()
+    assert len(queue) == 1
+    pending_id = queue[0]["id"]
+
+    # Agronomist overrides label to Gray Leaf Spot
+    reviewed = client.put(
+        f"/review-queue/{pending_id}",
+        headers=agro_headers,
+        json={
+            "action": "overridden",
+            "verified_label": "Gray Leaf Spot",
+            "review_notes": "Rectangular vein-bounded lesions visible.",
+        },
+    )
+    assert reviewed.status_code == 200
+    assert reviewed.json()["review_status"] == "overridden"
+    assert reviewed.json()["verified_label"] == "Gray Leaf Spot"
+
+    # Analytics reflects overridden label
+    analytics = client.get("/analytics", headers=admin_headers).json()
+    assert analytics["total_scans"] == 2
+    assert analytics["pending_review_count"] == 0
+    assert analytics["by_disease"]["Gray Leaf Spot"] == 1
+
+    # Export CSV & JSON
+    csv_res = client.get("/logs/export?format=csv", headers=admin_headers)
+    assert csv_res.status_code == 200
+    assert "Gray Leaf Spot" in csv_res.text
+
+    json_res = client.get("/logs/export?format=json", headers=admin_headers)
+    assert json_res.status_code == 200
+    assert len(json_res.json()) == 2
+
+
+def test_advice_update_persists(client: TestClient) -> None:
+    admin_headers = _login(client, "admin@maize.local", "admin123")
+    res = client.put(
+        "/advice/Common%20Rust",
+        headers=admin_headers,
+        json={
+            "display_name": "Common Rust",
+            "severity": "moderate",
+            "summary": "Updated rust summary.",
+            "symptoms": ["Cinnamon pustules"],
+            "treatment": ["Scout weekly", "Use resistant hybrid"],
+        },
+    )
+    assert res.status_code == 200
+    assert res.json()["summary"] == "Updated rust summary."
+    advice_map = client.get("/advice").json()
+    assert advice_map["Common Rust"]["summary"] == "Updated rust summary."

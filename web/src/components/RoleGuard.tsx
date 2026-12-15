@@ -1,0 +1,55 @@
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import type { Role } from "@/lib/types";
+import { useAppContext } from "./AppProvider";
+import { AppHeader } from "./AppHeader";
+
+export function RoleGuard({
+  allowedRoles,
+  children,
+}: {
+  allowedRoles: Role[];
+  children: React.ReactNode;
+}) {
+  const router = useRouter();
+  const { user, authLoading } = useAppContext();
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.replace("/login");
+    }
+  }, [authLoading, user, router]);
+
+  if (authLoading || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-forest-50 text-sm text-slate-600">
+        Loading workspace...
+      </div>
+    );
+  }
+
+  if (!allowedRoles.includes(user.role)) {
+    return (
+      <div className="min-h-screen bg-forest-50">
+        <AppHeader />
+        <main className="mx-auto max-w-xl px-4 py-10">
+          <div className="rounded-xl border border-rose-200 bg-white p-6 text-center shadow-sm">
+            <h2 className="text-lg font-bold text-rose-700">Access Restricted</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Your account role (<strong>{user.role.replace("_", " ")}</strong>) does not have permission to open this screen.
+            </p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-forest-50">
+      <AppHeader />
+      <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+    </div>
+  );
+}

@@ -1,0 +1,90 @@
+export type Role = "farmer" | "agronomist" | "super_admin";
+
+export type Severity = "none" | "low" | "moderate" | "high";
+
+export type ReviewStatus =
+  | "auto_accepted"
+  | "pending_review"
+  | "verified"
+  | "overridden";
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  role: Role;
+  created_at: string;
+}
+
+export interface AdviceEntry {
+  disease_key?: string;
+  display_name: string;
+  severity: Severity;
+  summary: string;
+  symptoms: string[];
+  treatment: string[];
+  updated_at?: string;
+}
+
+export interface PredictionResult {
+  label: string;
+  confidence: number;
+  confidence_pct: number;
+  is_uncertain: boolean;
+  probabilities: Record<string, number>;
+  model_mode: string;
+  advice: AdviceEntry | null;
+}
+
+export interface ScanLog {
+  id: number;
+  user_id: number | null;
+  farmer_name: string;
+  disease: string;
+  confidence: number;
+  confidence_pct: number;
+  is_uncertain: boolean;
+  lat: number;
+  lng: number;
+  notes: string;
+  image_data_url: string | null;
+  review_status: ReviewStatus;
+  verified_label: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_notes: string;
+  client_id: string | null;
+  timestamp: string;
+}
+
+export interface AnalyticsSummary {
+  total_scans: number;
+  healthy_count: number;
+  diseased_count: number;
+  uncertain_count: number;
+  pending_review_count: number;
+  most_common_disease: string | null;
+  by_disease: Record<string, number>;
+}
+
+export interface ModelInfo {
+  model_name: string;
+  version: string;
+  model_mode: string;
+  tflite_exists: boolean;
+  confusion_matrix_exists: boolean;
+  confidence_threshold: number;
+  classes: string[];
+}
+
+export interface OfflinePendingLog {
+  client_id: string;
+  disease: string;
+  confidence: number;
+  is_uncertain: boolean;
+  lat: number;
+  lng: number;
+  notes: string;
+  image_data_url: string | null;
+  timestamp: string;
+}

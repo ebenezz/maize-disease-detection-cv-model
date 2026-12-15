@@ -20,10 +20,14 @@ maize-disease-detection-cv-model/
 │   ├── requirements.txt       # Python ML dependencies
 │   ├── train.py               # MobileNetV2 transfer learning + augmentation
 │   └── export_tflite.py       # Export to .tflite + labels.txt
-└── app/
-    ├── index.html             # Camera capture + diagnosis + Leaflet map
-    ├── styles.css             # Outdoor-readable, mobile-first styling
-    └── app.js                 # Camera, geolocation, localStorage log, inference hook
+├── backend/
+│   ├── requirements.txt       # FastAPI + SQLite + inference dependencies
+│   ├── main.py                # REST API (auth/RBAC, /predict, /logs, /review-queue, /advice)
+│   ├── db.py                  # SQLite schema & seed data
+│   ├── auth.py                # Password hashing & HS256 JWT RBAC
+│   └── inference.py           # TFLite inference + demo fallback
+├── web/                       # Next.js 15 App Router frontend (Farmer, Agronomist, Super Admin)
+└── app/                       # Legacy Phase 1 static HTML/JS reference
 ```
 
 ## 5-Day Sprint Plan (Mon Dec 14 – Fri Dec 18)
@@ -37,12 +41,31 @@ maize-disease-detection-cv-model/
 
 ## Quick Start
 
-### 1. Run the Web App (Demo Mode works immediately)
-Serve the repository root with any static HTTP server (needed so `fetch('../data/treatment_advice.json')` works):
-```bash
-python3 -m http.server 8000
+### 1. Run the Full-Stack App (FastAPI Backend + Next.js Frontend)
+
+**Backend (Python 3.12 + FastAPI + SQLite):**
+```powershell
+cd ml
+C:\Users\Abenezer\AppData\Local\Programs\Python\Python312\python.exe -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r ..\backend\requirements.txt
+cd ..
+uvicorn backend.main:app --reload --port 8000
 ```
-Then open `http://localhost:8000/app/` in your browser (or use HTTPS / `ngrok` / local IP for phone camera + GPS testing).
+
+**Frontend (Next.js App Router in `web/`):**
+```powershell
+cd web
+npm install
+npm run dev
+```
+Then open `http://localhost:3000`.
+- Demo accounts seeded automatically:
+  - **Farmer:** `farmer@maize.local` / `farmer123`
+  - **Agronomist:** `agronomist@maize.local` / `agro123`
+  - **Super Admin:** `admin@maize.local` / `admin123`
+
+*(Legacy static reference in `app/` can still be served from the repo root with `python -m http.server 8000` -> `http://localhost:8000/app/`.)*
 
 ### 2. Set Up ML Training Environment
 ```bash

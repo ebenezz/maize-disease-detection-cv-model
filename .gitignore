@@ -9,8 +9,14 @@ env/
 # Datasets & large raw files
 data/raw/
 data/processed/
+data/*.db
 *.zip
 *.tar.gz
+
+# Next.js web frontend
+web/node_modules/
+web/.next/
+web/out/
 
 # Trained model artifacts (keep labels.txt & metadata tracked)
 *.h5

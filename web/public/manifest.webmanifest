@@ -1,0 +1,9 @@
+{
+  "name": "Maize Leaf Doctor",
+  "short_name": "MaizeDoctor",
+  "description": "Early maize leaf disease detection, treatment advice, agronomist review, and GPS field mapping.",
+  "start_url": "/farmer",
+  "display": "standalone",
+  "background_color": "#f4f7f2",
+  "theme_color": "#1b4332"
+}
