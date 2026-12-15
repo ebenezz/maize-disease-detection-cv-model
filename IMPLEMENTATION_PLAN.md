@@ -43,7 +43,7 @@
 
 ## 4. Step-by-Step Implementation Plan
 
-### Step 1 — Repo, Environment & Dataset Setup *(Mon, Dec 14)*
+### Step 1 — Repo, Environment & Dataset Setup
 1. Verify scaffolded files (`.gitignore`, `README.md`, `data/treatment_advice.json`, `ml/`, `app/`, `pyproject.toml`).
 2. Confirm `ml/.venv` (Python 3.12) has all ML dependencies installed (`tensorflow`, `scikit-learn`, `pillow`, `matplotlib`, `numpy`).
 3. Download the PlantVillage maize subset into `data/raw/` with 4 folders:
@@ -53,7 +53,7 @@
    - `data/raw/Northern_Leaf_Blight/`
 4. Make the initial `git commit` and push to `origin/main`.
 
-### Step 2 — Super Admin Dashboard in Frontend *(Mon, Dec 14)*
+### Step 2 — Super Admin Dashboard in Frontend 
 1. Add a **Role Switcher** (`Farmer` / `Super Admin`) in `app/index.html` (with optional lightweight passcode prompt).
 2. Build the **Super Admin** panel in `app/index.html`, `app/styles.css`, and `app/app.js`:
    - Summary metric cards (Total Scans, Healthy vs. Diseased, Uncertain count, Top Disease).
@@ -63,7 +63,7 @@
    - **Treatment Advice Editor** (view/update recommendations).
    - **Model Status Card** (model name, confidence threshold `65%`, class list, validation accuracy).
 
-### Step 3 — FastAPI + SQLite Backend *(Tue, Dec 15)*
+### Step 3 — FastAPI + SQLite Backend
 1. Add `fastapi`, `uvicorn`, and `python-multipart` to `ml/requirements.txt` and install into `ml/.venv`.
 2. Create `backend/main.py` and `backend/db.py`:
    - Initialize SQLite (`data/maize_logs.db`) with `scan_logs` table (`id`, `disease`, `confidence`, `is_uncertain`, `lat`, `lng`, `timestamp`).
@@ -73,23 +73,23 @@
    - `GET /model-info`: Returns active model metadata and threshold.
    - Serve `app/` as static files so phone and desktop browsers can access everything on one port.
 
-### Step 4 — Train Baseline MobileNetV2 & Export TFLite *(Tue, Dec 15)*
+### Step 4 — Train Baseline MobileNetV2 & Export TFLite
 1. Run `ml/train.py --data_dir ../data/raw --epochs 15` to train MobileNetV2 with field-oriented augmentation.
 2. Inspect `ml/checkpoints/confusion_matrix.png` and classification report.
 3. Run `ml/export_tflite.py --model_path ./checkpoints/maize_mobilenetv2.keras --output_dir ./checkpoints` to generate `maize_mobilenetv2.tflite` and verify inference.
 
-### Step 5 — End-to-End Integration & Feature Freeze *(Wed, Dec 16)*
+### Step 5 — End-to-End Integration & Feature Freeze
 1. Add real-world/field maize leaf photos to `data/raw/` and fine-tune `ml/train.py` for better background/lighting robustness.
 2. Connect `app/app.js` to FastAPI (`POST /predict`, `/logs`, `/advice`, `/model-info`), keeping Demo Mode as a fallback toggle.
 3. Verify every **Farmer** and **Super Admin** feature works end-to-end with the real `.tflite` model.
 4. **Feature Freeze:** Commit and tag/checkpoint by end of Wednesday.
 
-### Step 6 — Testing & Edge Cases *(Thu, Dec 17)*
+### Step 6 — Testing & Edge Cases
 1. Test on a phone browser (over HTTPS / `ngrok` / local network) using rear camera + real GPS.
 2. Test lighting, shadows, cluttered backgrounds, and non-leaf images to verify low-confidence rejection (`< 65%`).
 3. Verify Super Admin filtering, CSV/JSON export, and advice updates persist across page reloads.
 
-### Step 7 — Demo Prep & Final Freeze *(Fri, Dec 18)*
+### Step 7 — Demo Prep & Final Freeze
 1. Update `README.md` with final setup steps, screenshots, and model accuracy metrics.
 2. Rehearse the 3-minute **Farmer → Super Admin** demo flow.
 3. Freeze `main` for the Friday demo.
