@@ -30,15 +30,6 @@ maize-disease-detection-cv-model/
 └── app/                       # Legacy Phase 1 static HTML/JS reference
 ```
 
-## 5-Day Sprint Plan (Mon Dec 14 – Fri Dec 18)
-| Day | Goal | Key Deliverables |
-| :--- | :--- | :--- |
-| **Mon (Dec 14)** | Repo & Data Setup | Scaffold repo, `.gitignore`, `treatment_advice.json`, web shell, download PlantVillage maize subset. |
-| **Tue (Dec 15)** | Baseline Model & TFLite | Train MobileNetV2 (`ml/train.py`), evaluate confusion matrix, export `.tflite` (`ml/export_tflite.py`). |
-| **Wed (Dec 16)** | Field Robustness & Inference | Fine-tune with real field photos; wire model inference into `app/app.js`. |
-| **Thu (Dec 17)** | Map Logging & Edge Cases | Test GPS + Leaflet logging, low-confidence handling, lighting/background edge cases. |
-| **Fri (Dec 18)** | Field Testing & Demo Prep | End-to-end field/photo testing, polish UI, freeze `main` for demo. |
-
 ## Quick Start
 
 ### 1. Run the Full-Stack App (FastAPI Backend + Next.js Frontend)
