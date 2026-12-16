@@ -32,6 +32,9 @@ interface AppContextValue {
   isOnline: boolean;
   pendingCount: number;
   modelInfo: ModelInfo | null;
+  sidebarOpen: boolean;
+  setSidebarOpen: (open: boolean) => void;
+  toggleSidebar: () => void;
   login: (email: string, password: string) => Promise<User>;
   register: (name: string, email: string, password: string) => Promise<User>;
   updateProfile: (name: string) => Promise<User>;
@@ -52,7 +55,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isOnline, setIsOnline] = useState(true);
   const [pendingCount, setPendingCount] = useState(0);
   const [modelInfo, setModelInfo] = useState<ModelInfo | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const toggleSidebar = useCallback(() => {
+    setSidebarOpen((prev) => !prev);
+  }, []);
 
   const showToast = useCallback((message: string, variant: "success" | "error" | "info" = "info") => {
     const id = Date.now() + Math.floor(Math.random() * 1000);
@@ -196,6 +204,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         isOnline,
         pendingCount,
         modelInfo,
+        sidebarOpen,
+        setSidebarOpen,
+        toggleSidebar,
         login,
         register,
         updateProfile,

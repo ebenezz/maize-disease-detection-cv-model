@@ -299,8 +299,8 @@ export default function FarmerPage() {
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap gap-2.5">
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-forest-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-700">
+          <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+            <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-forest-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-700 sm:w-auto">
               <Camera className="h-4 w-4" />
               {t("takePhoto")}
               <input
@@ -315,7 +315,7 @@ export default function FarmerPage() {
             <button
               type="button"
               onClick={() => void startWebcam()}
-              className="inline-flex items-center gap-2 rounded-lg bg-forest-100 px-4 py-2.5 text-sm font-semibold text-forest-700 hover:bg-emerald-100"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-forest-100 px-4 py-2.5 text-sm font-semibold text-forest-700 hover:bg-forest-100/80 sm:w-auto"
             >
               <Video className="h-4 w-4" />
               {t("useWebcam")}
@@ -367,12 +367,12 @@ export default function FarmerPage() {
             )}
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-3">
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <button
               type="button"
               disabled={!selectedBlob || analyzing}
               onClick={() => void handleAnalyze()}
-              className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-amber-700 disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-amber-700 disabled:opacity-50 sm:w-auto"
             >
               {analyzing && <Loader2 className="h-4 w-4 animate-spin" />}
               {analyzing ? t("analyzing") : t("analyzeLeaf")}

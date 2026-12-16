@@ -17,6 +17,8 @@ import {
   MapPin,
   Menu,
   MessageSquarePlus,
+  PanelLeftClose,
+  PanelLeftOpen,
   PlusCircle,
   RefreshCw,
   Settings,
@@ -50,8 +52,20 @@ interface NavGroup {
 export function AppHeader() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, lang, setLang, t, isOnline, pendingCount, modelInfo, logout, syncPending, showToast } =
-    useAppContext();
+  const {
+    user,
+    lang,
+    setLang,
+    t,
+    isOnline,
+    pendingCount,
+    modelInfo,
+    sidebarOpen,
+    toggleSidebar,
+    logout,
+    syncPending,
+    showToast,
+  } = useAppContext();
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -177,14 +191,25 @@ export function AppHeader() {
             )}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setMobileOpen(false)}
-          className="rounded-lg p-1 text-white/70 hover:bg-white/10 md:hidden"
-          aria-label="Close sidebar"
-        >
-          <X className="h-5 w-5" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            className="hidden rounded-lg p-1.5 text-white/75 hover:bg-white/10 hover:text-white md:inline-flex"
+            aria-label="Collapse sidebar"
+            title="Collapse sidebar"
+          >
+            <PanelLeftClose className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            className="rounded-lg p-1 text-white/70 hover:bg-white/10 md:hidden"
+            aria-label="Close sidebar"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
       </div>
 
       {/* Navigation + History Section */}
@@ -348,10 +373,12 @@ export function AppHeader() {
 
   return (
     <>
-      {/* Desktop Fixed Sidebar */}
-      <aside className="print:hidden hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:block md:w-64">
-        {sidebarContent}
-      </aside>
+      {/* Desktop Fixed Sidebar (collapsible via hamburger) */}
+      {sidebarOpen && (
+        <aside className="print:hidden hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:block md:w-64">
+          {sidebarContent}
+        </aside>
+      )}
 
       {/* Mobile Drawer */}
       {mobileOpen && (
@@ -361,17 +388,30 @@ export function AppHeader() {
         </div>
       )}
 
-      {/* Top Bar */}
-      <header className="print:hidden sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-md md:pl-64">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      {/* Top Bar (Full Width) */}
+      <header
+        className={`print:hidden sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-md transition-all ${
+          sidebarOpen ? "md:pl-64" : "md:pl-0"
+        }`}
+      >
+        <div className="flex w-full items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={() => setMobileOpen(true)}
-              className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-100 md:hidden"
-              aria-label="Open menu"
+              onClick={() => {
+                if (typeof window !== "undefined" && window.innerWidth < 768) {
+                  setMobileOpen((prev) => !prev);
+                } else {
+                  toggleSidebar();
+                }
+              }}
+              className={`rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-100 ${
+                sidebarOpen ? "md:hidden" : "inline-flex"
+              }`}
+              aria-label="Open sidebar"
+              title="Open sidebar"
             >
-              <Menu className="h-5 w-5" />
+              {sidebarOpen ? <Menu className="h-5 w-5" /> : <PanelLeftOpen className="h-5 w-5" />}
             </button>
             <div>
               <h1 className="text-base font-bold text-slate-900">{pageTitle}</h1>
@@ -433,7 +473,7 @@ export function AppHeader() {
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+                <div className="fixed inset-x-3 top-16 z-40 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-80">
                   <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
                     <span className="text-xs font-bold text-slate-900">Notifications</span>
                     {unreadCount > 0 && (
@@ -476,6 +516,36 @@ export function AppHeader() {
           </div>
         </div>
       </header>
+
+      {/* Mobile Bottom Quick-Nav Bar */}
+      {user && (
+        <nav
+          aria-label="Mobile quick navigation"
+          className="print:hidden fixed bottom-0 left-0 right-0 z-30 flex border-t border-slate-200 bg-white/95 backdrop-blur-md md:hidden"
+        >
+          {[
+            { href: "/farmer", label: "New", icon: PlusCircle },
+            { href: "/farmer/guide", label: "Guide", icon: BookOpen },
+            { href: "/farmer/map", label: "Map", icon: MapPin },
+            { href: "/farmer/history", label: "History", icon: History },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold ${
+                  active ? "text-forest-700" : "text-slate-500"
+                }`}
+              >
+                <Icon className={`h-5 w-5 ${active ? "text-forest-600" : "text-slate-400"}`} />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
 
       {/* Report Issue / Feedback Modal */}
       {supportModal && (

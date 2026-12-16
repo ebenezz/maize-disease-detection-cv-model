@@ -14,7 +14,7 @@ export function RoleGuard({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const { user, authLoading } = useAppContext();
+  const { user, authLoading, sidebarOpen } = useAppContext();
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -49,8 +49,8 @@ export function RoleGuard({
   return (
     <div className="min-h-screen bg-forest-50">
       <AppHeader />
-      <div className="md:pl-64">
-        <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">{children}</main>
+      <div className={`transition-all ${sidebarOpen ? "md:pl-64" : "md:pl-0"}`}>
+        <main className="w-full px-4 pb-20 pt-5 sm:px-6 lg:px-8 md:pb-6">{children}</main>
       </div>
     </div>
   );
