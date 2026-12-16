@@ -172,6 +172,26 @@ def init_db(hash_password_fn, db_path: Path | None = None) -> None:
                 value TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS notifications (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                title TEXT NOT NULL,
+                message TEXT NOT NULL,
+                link TEXT NOT NULL DEFAULT '',
+                is_read INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS support_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                user_name TEXT NOT NULL,
+                kind TEXT NOT NULL CHECK (kind IN ('issue', 'feedback')),
+                subject TEXT NOT NULL,
+                message TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_scan_logs_disease ON scan_logs(disease);
             CREATE INDEX IF NOT EXISTS idx_scan_logs_review ON scan_logs(review_status);
             CREATE INDEX IF NOT EXISTS idx_scan_logs_user ON scan_logs(user_id);
@@ -241,6 +261,23 @@ def get_setting(conn: sqlite3.Connection, key: str, default: str) -> str:
     """Fetch a persisted setting value or return default."""
     row = conn.execute("SELECT value FROM app_settings WHERE key = ?", (key,)).fetchone()
     return str(row["value"]) if row else default
+
+
+def create_notification(
+    conn: sqlite3.Connection,
+    user_id: int,
+    title: str,
+    message: str,
+    link: str = "",
+) -> None:
+    """Create an in-app notification for a specific user."""
+    conn.execute(
+        """
+        INSERT INTO notifications (user_id, title, message, link, is_read, created_at)
+        VALUES (?, ?, ?, ?, 0, ?)
+        """,
+        (user_id, title, message, link, utc_now_iso()),
+    )
 
 
 def set_setting(conn: sqlite3.Connection, key: str, value: str) -> None:

@@ -1,4 +1,4 @@
-import type { AdviceEntry, AnalyticsSummary, AuditLog, ModelInfo, PredictionResult, Role, ScanLog, User } from "./types";
+import type { AdviceEntry, AnalyticsSummary, AuditLog, ModelInfo, NotificationItem, PredictionResult, Role, ScanLog, User } from "./types";
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "/api";
 
@@ -336,6 +336,29 @@ export async function downloadRetrainingZip(): Promise<void> {
   anchor.click();
   anchor.remove();
   URL.revokeObjectURL(url);
+}
+
+export async function fetchNotifications(): Promise<NotificationItem[]> {
+  return apiFetch("/notifications");
+}
+
+export async function markNotificationRead(id: number): Promise<void> {
+  await apiFetch(`/notifications/${id}/read`, { method: "POST" });
+}
+
+export async function markAllNotificationsRead(): Promise<void> {
+  await apiFetch("/notifications/read-all", { method: "POST" });
+}
+
+export async function submitSupportMessage(payload: {
+  kind: "issue" | "feedback";
+  subject: string;
+  message: string;
+}): Promise<void> {
+  await apiFetch("/support", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function fetchConfusionMatrixBlobUrl(): Promise<string | null> {

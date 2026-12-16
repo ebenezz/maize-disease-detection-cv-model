@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  AlertCircle,
   BarChart3,
+  Bell,
   BookOpen,
-  Camera,
+  ChevronUp,
   ClipboardList,
   Globe,
   History,
@@ -14,16 +16,25 @@ import {
   LogOut,
   MapPin,
   Menu,
+  MessageSquarePlus,
+  PlusCircle,
   RefreshCw,
+  Settings,
   Stethoscope,
-  UserCog,
   Users,
   Wifi,
   WifiOff,
   X,
 } from "lucide-react";
+import {
+  fetchLogs,
+  fetchNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+  submitSupportMessage,
+} from "@/lib/api";
 import { LANGUAGE_LABELS, type LanguageCode } from "@/lib/i18n";
-import type { Role } from "@/lib/types";
+import type { NotificationItem, Role, ScanLog } from "@/lib/types";
 import { useAppContext } from "./AppProvider";
 
 interface NavGroup {
@@ -39,22 +50,91 @@ interface NavGroup {
 export function AppHeader() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, lang, setLang, t, isOnline, pendingCount, modelInfo, logout, syncPending } = useAppContext();
+  const { user, lang, setLang, t, isOnline, pendingCount, modelInfo, logout, syncPending, showToast } =
+    useAppContext();
+
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [recentHistory, setRecentHistory] = useState<ScanLog[]>([]);
+  const [supportModal, setSupportModal] = useState<"issue" | "feedback" | null>(null);
+  const [supportSubject, setSupportSubject] = useState("");
+  const [supportMessage, setSupportMessage] = useState("");
+  const [sendingSupport, setSendingSupport] = useState(false);
+
+  const loadSidebarData = useCallback(async () => {
+    if (!user || !navigator.onLine) return;
+    try {
+      const [notifs, recent] = await Promise.all([
+        fetchNotifications().catch(() => []),
+        fetchLogs({ mine: true }).catch(() => []),
+      ]);
+      setNotifications(notifs);
+      setRecentHistory(recent.slice(0, 6));
+    } catch {
+      // Transient offline state
+    }
+  }, [user]);
+
+  useEffect(() => {
+    void loadSidebarData();
+  }, [loadSidebarData, pathname]);
 
   const handleLogout = () => {
+    setUserMenuOpen(false);
     logout();
     router.push("/login");
   };
 
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
+
+  const handleNotificationClick = async (item: NotificationItem) => {
+    if (!item.is_read) {
+      await markNotificationRead(item.id).catch(() => undefined);
+      setNotifications((prev) => prev.map((n) => (n.id === item.id ? { ...n, is_read: true } : n)));
+    }
+    setNotifOpen(false);
+    if (item.link) router.push(item.link);
+  };
+
+  const handleMarkAllRead = async () => {
+    await markAllNotificationsRead().catch(() => undefined);
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+  };
+
+  const handleSubmitSupport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supportModal) return;
+    setSendingSupport(true);
+    try {
+      await submitSupportMessage({
+        kind: supportModal,
+        subject: supportSubject,
+        message: supportMessage,
+      });
+      showToast(
+        supportModal === "issue" ? "Issue reported. Thank you!" : "Feedback sent. Thank you!",
+        "success"
+      );
+      setSupportModal(null);
+      setSupportSubject("");
+      setSupportMessage("");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to send message", "error");
+    } finally {
+      setSendingSupport(false);
+    }
+  };
+
   const allNavGroups: NavGroup[] = [
     {
-      title: "Farmer Workspace",
+      title: "Farmer",
       roles: ["farmer", "agronomist", "super_admin"],
       items: [
-        { href: "/farmer", label: "Scan & Diagnose", icon: Camera },
-        { href: "/farmer/history", label: "Scan History & Map", icon: History },
-        { href: "/farmer/guide", label: "Disease Guide", icon: BookOpen },
+        { href: "/farmer", label: "New", icon: PlusCircle },
+        { href: "/farmer/guide", label: "Guide", icon: BookOpen },
+        { href: "/farmer/map", label: "Analytical Map", icon: MapPin },
       ],
     },
     {
@@ -75,11 +155,6 @@ export function AppHeader() {
         { href: "/admin/advice", label: "Treatment Advice", icon: BookOpen },
         { href: "/admin/audit", label: "Audit Log", icon: ClipboardList },
       ],
-    },
-    {
-      title: "Account",
-      roles: ["farmer", "agronomist", "super_admin"],
-      items: [{ href: "/profile", label: "Profile & Security", icon: UserCog }],
     },
   ];
 
@@ -112,7 +187,7 @@ export function AppHeader() {
         </button>
       </div>
 
-      {/* Navigation Groups */}
+      {/* Navigation + History Section */}
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
         {navGroups.map((group) => (
           <div key={group.title}>
@@ -142,29 +217,122 @@ export function AppHeader() {
             </div>
           </div>
         ))}
+
+        {/* History Section (ChatGPT-style recent scans) */}
+        <div>
+          <div className="flex items-center justify-between px-3 pb-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-forest-100/60">
+              History
+            </span>
+            <Link
+              href="/farmer/history"
+              onClick={() => setMobileOpen(false)}
+              className="text-[11px] font-semibold text-forest-100 hover:text-white"
+            >
+              View all
+            </Link>
+          </div>
+          <div className="space-y-1">
+            {recentHistory.length === 0 ? (
+              <Link
+                href="/farmer/history"
+                onClick={() => setMobileOpen(false)}
+                className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition ${
+                  pathname === "/farmer/history"
+                    ? "bg-white text-forest-800"
+                    : "text-forest-100/70 hover:bg-white/10"
+                }`}
+              >
+                <History className="h-3.5 w-3.5" />
+                No scans yet
+              </Link>
+            ) : (
+              recentHistory.map((scan) => (
+                <Link
+                  key={scan.id}
+                  href="/farmer/history"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-xs text-forest-50/90 transition hover:bg-white/10 hover:text-white"
+                >
+                  <span className="truncate font-medium">
+                    {scan.plot_name ? `${scan.plot_name} · ` : ""}
+                    {scan.verified_label ?? scan.disease}
+                  </span>
+                  <span className="shrink-0 text-[10px] text-forest-100/70">{scan.confidence_pct}%</span>
+                </Link>
+              ))
+            )}
+          </div>
+        </div>
       </nav>
 
-      {/* User Footer */}
+      {/* Bottom User Menu Trigger + Popover */}
       {user && (
-        <div className="border-t border-white/10 p-3">
-          <Link
-            href="/profile"
-            onClick={() => setMobileOpen(false)}
-            className="mb-2 block rounded-xl bg-white/10 p-2.5 transition hover:bg-white/15"
-          >
-            <div className="truncate text-xs font-bold text-white">{user.name}</div>
-            <div className="truncate text-[11px] text-forest-100/75">{user.email}</div>
-            <span className="mt-1 inline-block rounded bg-forest-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
-              {user.role.replace("_", " ")}
-            </span>
-          </Link>
+        <div className="relative border-t border-white/10 p-3">
+          {userMenuOpen && (
+            <div className="absolute bottom-20 left-3 right-3 z-40 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1.5 text-slate-800 shadow-xl">
+              <button
+                type="button"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  setSupportModal("issue");
+                }}
+                className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <AlertCircle className="h-4 w-4 text-rose-600" />
+                Report Issues
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  setSupportModal("feedback");
+                }}
+                className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <MessageSquarePlus className="h-4 w-4 text-amber-600" />
+                Feedback
+              </button>
+              <Link
+                href="/profile"
+                onClick={() => {
+                  setUserMenuOpen(false);
+                  setMobileOpen(false);
+                }}
+                className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Settings className="h-4 w-4 text-forest-600" />
+                Profile &amp; Settings
+              </Link>
+              <div className="my-1 border-t border-slate-100" />
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50"
+              >
+                <LogOut className="h-4 w-4" />
+                {t("signOut")}
+              </button>
+            </div>
+          )}
+
           <button
             type="button"
-            onClick={handleLogout}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/20 py-2 text-xs font-semibold text-white/90 hover:bg-white/10"
+            onClick={() => setUserMenuOpen((prev) => !prev)}
+            className="flex w-full items-center justify-between gap-2 rounded-xl bg-white/10 p-2.5 text-left transition hover:bg-white/15"
           >
-            <LogOut className="h-3.5 w-3.5" />
-            {t("signOut")}
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-forest-600 text-xs font-bold uppercase text-white">
+                {user.name.slice(0, 2)}
+              </div>
+              <div className="min-w-0">
+                <div className="truncate text-xs font-bold text-white">{user.name}</div>
+                <div className="truncate text-[10px] uppercase text-forest-100/75">
+                  {user.role.replace("_", " ")}
+                </div>
+              </div>
+            </div>
+            <ChevronUp className={`h-4 w-4 text-forest-100/80 transition ${userMenuOpen ? "rotate-180" : ""}`} />
           </button>
         </div>
       )}
@@ -172,7 +340,11 @@ export function AppHeader() {
   );
 
   const pageTitle =
-    navGroups.flatMap((g) => g.items).find((item) => item.href === pathname)?.label ?? t("appTitle");
+    pathname === "/farmer/history"
+      ? "Scan History"
+      : pathname === "/profile"
+        ? "Profile & Settings"
+        : navGroups.flatMap((g) => g.items).find((item) => item.href === pathname)?.label ?? t("appTitle");
 
   return (
     <>
@@ -185,12 +357,12 @@ export function AppHeader() {
       {mobileOpen && (
         <div className="print:hidden fixed inset-0 z-50 flex md:hidden">
           <div className="w-64 shadow-2xl">{sidebarContent}</div>
-          <div className="flex-1 bg-slate-950/60 backdrop-blur-xs" onClick={() => setMobileOpen(false)} />
+          <div className="flex-1 bg-slate-950/60" onClick={() => setMobileOpen(false)} />
         </div>
       )}
 
       {/* Top Bar */}
-      <header className="print:hidden sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur-md md:pl-64">
+      <header className="print:hidden sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-md md:pl-64">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
             <button
@@ -207,9 +379,9 @@ export function AppHeader() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
+              className={`hidden sm:inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
                 isOnline ? "bg-forest-100 text-forest-700" : "bg-amber-100 text-amber-800"
               }`}
             >
@@ -221,10 +393,10 @@ export function AppHeader() {
               <button
                 type="button"
                 onClick={() => void syncPending()}
-                className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-600"
+                className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-700"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                {pendingCount} {t("pendingSync")}
+                {pendingCount}
               </button>
             )}
 
@@ -243,9 +415,125 @@ export function AppHeader() {
                 ))}
               </select>
             </label>
+
+            {/* Top-Right Bell Icon */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotifOpen((prev) => !prev)}
+                aria-label="Notifications"
+                className="relative rounded-xl border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-600 px-1 text-[10px] font-bold text-white">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+                  <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
+                    <span className="text-xs font-bold text-slate-900">Notifications</span>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => void handleMarkAllRead()}
+                        className="text-[11px] font-semibold text-forest-700 hover:underline"
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+                  <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <p className="px-4 py-6 text-center text-xs text-slate-500">
+                        No notifications yet.
+                      </p>
+                    ) : (
+                      notifications.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => void handleNotificationClick(item)}
+                          className={`block w-full px-4 py-2.5 text-left transition hover:bg-slate-50 ${
+                            item.is_read ? "bg-white" : "bg-forest-50/70"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-900">{item.title}</span>
+                            {!item.is_read && <span className="h-2 w-2 rounded-full bg-amber-600" />}
+                          </div>
+                          <p className="mt-0.5 text-xs text-slate-600">{item.message}</p>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>
+
+      {/* Report Issue / Feedback Modal */}
+      {supportModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+          onClick={() => setSupportModal(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-base font-bold text-slate-900">
+              {supportModal === "issue" ? "Report an Issue" : "Share Feedback"}
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              {supportModal === "issue"
+                ? "Let the admin team know about a bug, camera problem, or incorrect scan."
+                : "Tell us how we can improve Maize Leaf Doctor for your farm."}
+            </p>
+            <form onSubmit={handleSubmitSupport} className="mt-4 space-y-3">
+              <input
+                type="text"
+                required
+                minLength={2}
+                placeholder="Subject"
+                value={supportSubject}
+                onChange={(e) => setSupportSubject(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-forest-600"
+              />
+              <textarea
+                rows={4}
+                required
+                minLength={3}
+                placeholder="Write your details..."
+                value={supportMessage}
+                onChange={(e) => setSupportMessage(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-forest-600"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSupportModal(null)}
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={sendingSupport}
+                  className="rounded-xl bg-forest-600 px-4 py-2 text-xs font-semibold text-white hover:bg-forest-700 disabled:opacity-50"
+                >
+                  {sendingSupport ? "Sending..." : "Submit"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </>
   );
 }

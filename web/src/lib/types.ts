@@ -89,6 +89,16 @@ export interface AuditLog {
   timestamp: string;
 }
 
+export interface NotificationItem {
+  id: number;
+  user_id: number;
+  title: string;
+  message: string;
+  link: string;
+  is_read: boolean;
+  created_at: string;
+}
+
 export interface ModelInfo {
   model_name: string;
   version: string;

@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from . import config
 from .auth import create_access_token, get_current_user, hash_password, require_roles, verify_password
 from .db import (
+    create_notification,
     export_advice_to_json,
     get_db,
     get_setting,
@@ -82,6 +83,12 @@ class AdminResetPasswordRequest(BaseModel):
 
 class ModelSettingsRequest(BaseModel):
     confidence_threshold: float = Field(ge=0.3, le=0.95)
+
+
+class SupportMessageRequest(BaseModel):
+    kind: str = Field(pattern="^(issue|feedback)$")
+    subject: str = Field(min_length=2, max_length=120)
+    message: str = Field(min_length=3, max_length=1000)
 
 
 class ProfileUpdateRequest(BaseModel):
@@ -179,6 +186,16 @@ def _insert_log_record(conn, user: dict[str, Any], body: CreateLogRequest) -> di
         ),
     )
     created = conn.execute("SELECT * FROM scan_logs WHERE id = ?", (cursor.lastrowid,)).fetchone()
+    if is_uncertain:
+        agronomists = conn.execute("SELECT id FROM users WHERE role = 'agronomist' AND is_active = 1").fetchall()
+        for agro in agronomists:
+            create_notification(
+                conn,
+                agro["id"],
+                "New Scan Needs Review",
+                f"{user['name']} logged an uncertain {body.disease} scan ({round(body.confidence * 100, 1)}%).",
+                "/agronomist",
+            )
     return serialize_log_row(created)
 
 
@@ -748,6 +765,15 @@ def review_scan(
             ),
         )
         updated = conn.execute("SELECT * FROM scan_logs WHERE id = ?", (log_id,)).fetchone()
+        if existing["user_id"]:
+            urgency_label = body.review_urgency.replace("_", " ").upper()
+            create_notification(
+                conn,
+                existing["user_id"],
+                f"Agronomist Review ({urgency_label})",
+                f"{reviewer['name']} marked Scan #{log_id} as {final_label}.",
+                "/farmer/history",
+            )
     return serialize_log_row(updated)
 
 
@@ -897,3 +923,69 @@ def get_confusion_matrix(
     if not config.CONFUSION_MATRIX_PATH.exists():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Confusion matrix not generated yet")
     return FileResponse(str(config.CONFUSION_MATRIX_PATH), media_type="image/png")
+
+
+@app.get("/notifications")
+def list_notifications(user: dict[str, Any] = Depends(get_current_user)) -> list[dict[str, Any]]:
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 30",
+            (user["id"],),
+        ).fetchall()
+    return [{**dict(r), "is_read": bool(r["is_read"])} for r in rows]
+
+
+@app.post("/notifications/{notif_id}/read")
+def mark_notification_read(
+    notif_id: int,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, str]:
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?",
+            (notif_id, user["id"]),
+        )
+    return {"status": "read"}
+
+
+@app.post("/notifications/read-all")
+def mark_all_notifications_read(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, str]:
+    with get_db() as conn:
+        conn.execute("UPDATE notifications SET is_read = 1 WHERE user_id = ?", (user["id"],))
+    return {"status": "all_read"}
+
+
+@app.post("/support", status_code=status.HTTP_201_CREATED)
+def submit_support_message(
+    body: SupportMessageRequest,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    now = utc_now_iso()
+    with get_db() as conn:
+        cursor = conn.execute(
+            """
+            INSERT INTO support_messages (user_id, user_name, kind, subject, message, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (user["id"], user["name"], body.kind, body.subject.strip(), body.message.strip(), now),
+        )
+        admins = conn.execute("SELECT id FROM users WHERE role = 'super_admin' AND is_active = 1").fetchall()
+        for adm in admins:
+            create_notification(
+                conn,
+                adm["id"],
+                f"New {body.kind.title()} from {user['name']}",
+                body.subject.strip(),
+                "/admin",
+            )
+        row = conn.execute("SELECT * FROM support_messages WHERE id = ?", (cursor.lastrowid,)).fetchone()
+    return dict(row)
+
+
+@app.get("/admin/support")
+def list_support_messages(
+    _admin: dict[str, Any] = Depends(require_roles("super_admin")),
+) -> list[dict[str, Any]]:
+    with get_db() as conn:
+        rows = conn.execute("SELECT * FROM support_messages ORDER BY id DESC LIMIT 100").fetchall()
+    return [dict(r) for r in rows]
