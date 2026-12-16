@@ -1,10 +1,12 @@
 """FastAPI application for Maize Leaf Doctor (Phase 1 + Phase 2)."""
 
+import base64
 import csv
 import io
 import json
 import os
 import secrets
+import zipfile
 from collections import Counter
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -20,9 +22,12 @@ from .auth import create_access_token, get_current_user, hash_password, require_
 from .db import (
     export_advice_to_json,
     get_db,
+    get_setting,
     init_db,
+    record_audit,
     serialize_advice_row,
     serialize_log_row,
+    set_setting,
     utc_now_iso,
 )
 from .inference import predictor
@@ -69,6 +74,14 @@ class AdminCreateUserRequest(RegisterRequest):
 class AdminUpdateUserRequest(BaseModel):
     role: str | None = Field(default=None, pattern="^(farmer|agronomist|super_admin)$")
     is_active: bool | None = None
+
+
+class AdminResetPasswordRequest(BaseModel):
+    new_password: str = Field(min_length=6, max_length=128)
+
+
+class ModelSettingsRequest(BaseModel):
+    confidence_threshold: float = Field(ge=0.3, le=0.95)
 
 
 class ProfileUpdateRequest(BaseModel):
@@ -132,10 +145,11 @@ def _insert_log_record(conn, user: dict[str, Any], body: CreateLogRequest) -> di
         if existing:
             return serialize_log_row(existing)
 
+    threshold = float(get_setting(conn, "confidence_threshold", str(config.CONFIDENCE_THRESHOLD)))
     is_uncertain = (
         body.is_uncertain
         if body.is_uncertain is not None
-        else body.confidence < config.CONFIDENCE_THRESHOLD
+        else body.confidence < threshold
     )
     review_status = "pending_review" if is_uncertain else "auto_accepted"
     timestamp = body.timestamp or utc_now_iso()
@@ -325,7 +339,7 @@ def list_users(_admin: dict[str, Any] = Depends(require_roles("super_admin"))) -
 @app.post("/admin/users", status_code=status.HTTP_201_CREATED)
 def create_user(
     body: AdminCreateUserRequest,
-    _admin: dict[str, Any] = Depends(require_roles("super_admin")),
+    admin: dict[str, Any] = Depends(require_roles("super_admin")),
 ) -> dict[str, Any]:
     email = body.email.strip().lower()
     now = utc_now_iso()
@@ -344,6 +358,7 @@ def create_user(
             "SELECT id, name, email, role, is_active, created_at FROM users WHERE id = ?",
             (cursor.lastrowid,),
         ).fetchone()
+        record_audit(conn, admin, "create_user", email, f"role={body.role}")
     return {**dict(row), "is_active": bool(row["is_active"])}
 
 
@@ -372,7 +387,32 @@ def update_user(
             "SELECT id, name, email, role, is_active, created_at FROM users WHERE id = ?",
             (user_id,),
         ).fetchone()
+        record_audit(
+            conn,
+            admin,
+            "update_user",
+            existing["email"],
+            f"role={new_role}, active={bool(new_active)}",
+        )
     return {**dict(row), "is_active": bool(row["is_active"])}
+
+
+@app.post("/admin/users/{user_id}/reset-password")
+def admin_reset_password(
+    user_id: int,
+    body: AdminResetPasswordRequest,
+    admin: dict[str, Any] = Depends(require_roles("super_admin")),
+) -> dict[str, str]:
+    with get_db() as conn:
+        existing = conn.execute("SELECT email FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        conn.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?",
+            (hash_password(body.new_password), user_id),
+        )
+        record_audit(conn, admin, "reset_user_password", existing["email"], "Password reset by Super Admin")
+    return {"status": "password_reset"}
 
 
 @app.delete("/admin/users/{user_id}")
@@ -383,11 +423,100 @@ def delete_user(
     if user_id == admin["id"]:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot delete your own account")
     with get_db() as conn:
-        existing = conn.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
+        existing = conn.execute("SELECT id, email FROM users WHERE id = ?", (user_id,)).fetchone()
         if not existing:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
         conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        record_audit(conn, admin, "delete_user", existing["email"], f"user_id={user_id}")
     return {"deleted": user_id}
+
+
+@app.get("/admin/audit")
+def list_audit_logs(
+    action: str | None = Query(default=None),
+    search: str | None = Query(default=None),
+    _admin: dict[str, Any] = Depends(require_roles("super_admin")),
+) -> list[dict[str, Any]]:
+    clauses: list[str] = []
+    params: list[Any] = []
+    if action and action != "all":
+        clauses.append("action = ?")
+        params.append(action)
+    if search and search.strip():
+        like = f"%{search.strip()}%"
+        clauses.append("(actor_name LIKE ? OR target LIKE ? OR details LIKE ?)")
+        params.extend([like, like, like])
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    with get_db() as conn:
+        rows = conn.execute(
+            f"SELECT * FROM audit_logs {where_sql} ORDER BY id DESC LIMIT 200",
+            params,
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+@app.put("/admin/model-settings")
+def update_model_settings(
+    body: ModelSettingsRequest,
+    admin: dict[str, Any] = Depends(require_roles("super_admin")),
+) -> dict[str, Any]:
+    rounded = round(float(body.confidence_threshold), 2)
+    with get_db() as conn:
+        set_setting(conn, "confidence_threshold", str(rounded))
+        record_audit(conn, admin, "update_model_settings", "confidence_threshold", f"{int(rounded * 100)}%")
+    return predictor.get_model_info(threshold_override=rounded)
+
+
+@app.get("/admin/retraining-export")
+def export_retraining_bundle(
+    admin: dict[str, Any] = Depends(require_roles("super_admin")),
+) -> StreamingResponse:
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT * FROM scan_logs
+            WHERE review_status IN ('verified', 'overridden')
+            ORDER BY id DESC
+            """
+        ).fetchall()
+        record_audit(conn, admin, "export_retraining_bundle", "scan_logs", f"count={len(rows)}")
+
+    buf = io.BytesIO()
+    manifest: list[dict[str, Any]] = []
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for row in rows:
+            label = (row["verified_label"] or row["disease"]).strip()
+            folder = label.replace(" ", "_")
+            filename = None
+            data_url = row["image_data_url"]
+            if data_url and "," in data_url:
+                try:
+                    raw_bytes = base64.b64decode(data_url.split(",", 1)[1])
+                    filename = f"{folder}/scan_{row['id']}.jpg"
+                    zf.writestr(filename, raw_bytes)
+                except Exception:
+                    filename = None
+            manifest.append(
+                {
+                    "id": row["id"],
+                    "original_prediction": row["disease"],
+                    "verified_label": label,
+                    "confidence": float(row["confidence"]),
+                    "review_status": row["review_status"],
+                    "reviewed_by": row["reviewed_by"],
+                    "review_notes": row["review_notes"] or "",
+                    "image_file": filename,
+                    "timestamp": row["timestamp"],
+                }
+            )
+        zf.writestr("manifest.json", json.dumps(manifest, indent=2))
+
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="maize_verified_dataset.zip"'},
+    )
 
 
 @app.post("/predict")
@@ -400,13 +529,14 @@ async def predict(
     if not image_bytes:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded image is empty")
 
+    with get_db() as conn:
+        threshold = float(get_setting(conn, "confidence_threshold", str(config.CONFIDENCE_THRESHOLD)))
+        advice_map = _get_advice_map(conn)
+
     try:
-        result = predictor.predict(image_bytes, demo_override=demo_override)
+        result = predictor.predict(image_bytes, demo_override=demo_override, threshold_override=threshold)
     except Exception as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Invalid image file: {exc}") from exc
-
-    with get_db() as conn:
-        advice_map = _get_advice_map(conn)
 
     result["advice"] = advice_map.get(result["label"])
     return result
@@ -495,15 +625,18 @@ def delete_log(
         if user["role"] != "super_admin" and row["user_id"] != user["id"]:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not permitted to delete this log")
         conn.execute("DELETE FROM scan_logs WHERE id = ?", (log_id,))
+        if user["role"] == "super_admin":
+            record_audit(conn, user, "delete_log", f"scan#{log_id}", "Deleted field scan log")
     return {"deleted": log_id}
 
 
 @app.delete("/logs")
 def clear_logs(
-    _admin: dict[str, Any] = Depends(require_roles("super_admin")),
+    admin: dict[str, Any] = Depends(require_roles("super_admin")),
 ) -> dict[str, str]:
     with get_db() as conn:
         conn.execute("DELETE FROM scan_logs")
+        record_audit(conn, admin, "clear_logs", "scan_logs", "Cleared all scan logs")
     return {"status": "cleared"}
 
 
@@ -618,7 +751,7 @@ def get_advice() -> dict[str, Any]:
 def update_advice(
     disease_key: str,
     body: AdviceUpdateRequest,
-    _admin: dict[str, Any] = Depends(require_roles("super_admin")),
+    admin: dict[str, Any] = Depends(require_roles("super_admin")),
 ) -> dict[str, Any]:
     now = utc_now_iso()
     with get_db() as conn:
@@ -651,6 +784,7 @@ def update_advice(
             ),
         )
         export_advice_to_json(conn)
+        record_audit(conn, admin, "update_advice", disease_key, f"severity={body.severity}")
         row = conn.execute(
             "SELECT * FROM treatment_advice WHERE disease_key = ?",
             (disease_key,),
@@ -694,6 +828,15 @@ def get_analytics(
             pending_review_count += 1
 
     most_common_disease = disease_counts.most_common(1)[0][0] if disease_counts else None
+    outbreak_alerts = []
+    if total_scans >= 3:
+        for disease_name, count in disease_counts.items():
+            if disease_name == "Healthy":
+                continue
+            pct = round((count / total_scans) * 100, 1)
+            if pct >= 35.0:
+                outbreak_alerts.append({"disease": disease_name, "count": count, "percentage": pct})
+
     by_day = [
         {"date": day, "total": day_totals[day], "diseased": day_diseased[day]}
         for day in sorted(day_totals.keys())[-14:]
@@ -708,6 +851,7 @@ def get_analytics(
         "by_disease": dict(disease_counts),
         "by_review_status": dict(review_counts),
         "by_day": by_day,
+        "outbreak_alerts": outbreak_alerts,
     }
 
 
@@ -715,7 +859,9 @@ def get_analytics(
 def get_model_info(
     _user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, Any]:
-    return predictor.get_model_info()
+    with get_db() as conn:
+        threshold = float(get_setting(conn, "confidence_threshold", str(config.CONFIDENCE_THRESHOLD)))
+    return predictor.get_model_info(threshold_override=threshold)
 
 
 @app.get("/model-info/confusion-matrix")

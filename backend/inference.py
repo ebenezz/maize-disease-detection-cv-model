@@ -93,7 +93,7 @@ class MaizePredictor:
         self.classes = self._load_labels(config.LABELS_PATH)
         self.model_mode = "tflite"
 
-    def get_model_info(self) -> dict[str, Any]:
+    def get_model_info(self, threshold_override: float | None = None) -> dict[str, Any]:
         """Return active model metadata and availability status."""
         self._try_load_tflite()
         return {
@@ -102,7 +102,7 @@ class MaizePredictor:
             "model_mode": self.model_mode,
             "tflite_exists": config.MODEL_PATH.exists(),
             "confusion_matrix_exists": config.CONFUSION_MATRIX_PATH.exists(),
-            "confidence_threshold": config.CONFIDENCE_THRESHOLD,
+            "confidence_threshold": threshold_override if threshold_override is not None else config.CONFIDENCE_THRESHOLD,
             "classes": self.classes,
         }
 
@@ -142,7 +142,12 @@ class MaizePredictor:
             return {HEALTHY: 0.07, COMMON_RUST: 0.09, GRAY_LEAF_SPOT: 0.74, NORTHERN_LEAF_BLIGHT: 0.10}
         return {HEALTHY: 0.08, COMMON_RUST: 0.11, GRAY_LEAF_SPOT: 0.12, NORTHERN_LEAF_BLIGHT: 0.69}
 
-    def predict(self, image_bytes: bytes, demo_override: str | None = None) -> dict[str, Any]:
+    def predict(
+        self,
+        image_bytes: bytes,
+        demo_override: str | None = None,
+        threshold_override: float | None = None,
+    ) -> dict[str, Any]:
         """Run leaf classification on raw uploaded image bytes."""
         self._try_load_tflite()
         img = Image.open(io.BytesIO(image_bytes)).convert("RGB").resize(IMG_SIZE)
@@ -162,7 +167,8 @@ class MaizePredictor:
 
         best_label = max(probs_map, key=lambda key: probs_map[key])
         confidence = float(probs_map[best_label])
-        is_uncertain = confidence < config.CONFIDENCE_THRESHOLD
+        threshold = threshold_override if threshold_override is not None else config.CONFIDENCE_THRESHOLD
+        is_uncertain = confidence < threshold
 
         return {
             "label": best_label,

@@ -1,4 +1,4 @@
-import type { AdviceEntry, AnalyticsSummary, ModelInfo, PredictionResult, Role, ScanLog, User } from "./types";
+import type { AdviceEntry, AnalyticsSummary, AuditLog, ModelInfo, PredictionResult, Role, ScanLog, User } from "./types";
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "/api";
 
@@ -294,6 +294,47 @@ export async function updateAdminUser(
 
 export async function deleteAdminUser(userId: number): Promise<void> {
   await apiFetch(`/admin/users/${userId}`, { method: "DELETE" });
+}
+
+export async function adminResetUserPassword(userId: number, new_password: string): Promise<void> {
+  await apiFetch(`/admin/users/${userId}/reset-password`, {
+    method: "POST",
+    body: JSON.stringify({ new_password }),
+  });
+}
+
+export async function fetchAuditLogs(params?: { action?: string; search?: string }): Promise<AuditLog[]> {
+  const query = new URLSearchParams();
+  if (params?.action && params.action !== "all") query.set("action", params.action);
+  if (params?.search?.trim()) query.set("search", params.search.trim());
+  const qs = query.toString();
+  return apiFetch(`/admin/audit${qs ? `?${qs}` : ""}`);
+}
+
+export async function updateModelSettings(confidence_threshold: number): Promise<ModelInfo> {
+  return apiFetch("/admin/model-settings", {
+    method: "PUT",
+    body: JSON.stringify({ confidence_threshold }),
+  });
+}
+
+export async function downloadRetrainingZip(): Promise<void> {
+  const token = getStoredToken();
+  const res = await fetch(`${API_BASE}/admin/retraining-export`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  });
+  if (!res.ok) {
+    throw new Error(`Retraining export failed (${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "maize_verified_dataset.zip";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
 }
 
 export async function fetchConfusionMatrixBlobUrl(): Promise<string | null> {

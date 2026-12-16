@@ -237,3 +237,37 @@ def test_profile_and_password_reset_flow(client: TestClient) -> None:
     )
     assert reset.status_code == 200
     _login(client, "farmer@maize.local", "farmer123")
+
+
+def test_super_admin_audit_model_settings_and_retraining_export(client: TestClient) -> None:
+    admin_headers = _login(client, "admin@maize.local", "admin123")
+
+    # Update confidence threshold
+    settings = client.put(
+        "/admin/model-settings",
+        headers=admin_headers,
+        json={"confidence_threshold": 0.72},
+    )
+    assert settings.status_code == 200
+    assert settings.json()["confidence_threshold"] == 0.72
+
+    # Admin reset farmer password
+    users = client.get("/admin/users", headers=admin_headers).json()
+    farmer_id = next(u["id"] for u in users if u["email"] == "farmer@maize.local")
+    rp = client.post(
+        f"/admin/users/{farmer_id}/reset-password",
+        headers=admin_headers,
+        json={"new_password": "temppass123"},
+    )
+    assert rp.status_code == 200
+    _login(client, "farmer@maize.local", "temppass123")
+
+    # Retraining ZIP export
+    zip_res = client.get("/admin/retraining-export", headers=admin_headers)
+    assert zip_res.status_code == 200
+    assert zip_res.headers["content-type"] == "application/zip"
+
+    # Audit log contains recorded actions
+    audit = client.get("/admin/audit", headers=admin_headers).json()
+    actions = {entry["action"] for entry in audit}
+    assert {"update_model_settings", "reset_user_password", "export_retraining_bundle"}.issubset(actions)

@@ -156,6 +156,21 @@ def init_db(hash_password_fn, db_path: Path | None = None) -> None:
                 created_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS audit_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                actor_id INTEGER,
+                actor_name TEXT NOT NULL,
+                action TEXT NOT NULL,
+                target TEXT NOT NULL DEFAULT '',
+                details TEXT NOT NULL DEFAULT '',
+                timestamp TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS app_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_scan_logs_disease ON scan_logs(disease);
             CREATE INDEX IF NOT EXISTS idx_scan_logs_review ON scan_logs(review_status);
             CREATE INDEX IF NOT EXISTS idx_scan_logs_user ON scan_logs(user_id);
@@ -200,6 +215,40 @@ def export_advice_to_json(conn: sqlite3.Connection, out_path: Path | None = None
         }
     resolved_out.parent.mkdir(parents=True, exist_ok=True)
     resolved_out.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def record_audit(
+    conn: sqlite3.Connection,
+    actor: dict[str, Any],
+    action: str,
+    target: str = "",
+    details: str = "",
+) -> None:
+    """Insert an administrative audit trail entry."""
+    conn.execute(
+        """
+        INSERT INTO audit_logs (actor_id, actor_name, action, target, details, timestamp)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (actor.get("id"), actor.get("name", "System"), action, target, details, utc_now_iso()),
+    )
+
+
+def get_setting(conn: sqlite3.Connection, key: str, default: str) -> str:
+    """Fetch a persisted setting value or return default."""
+    row = conn.execute("SELECT value FROM app_settings WHERE key = ?", (key,)).fetchone()
+    return str(row["value"]) if row else default
+
+
+def set_setting(conn: sqlite3.Connection, key: str, value: str) -> None:
+    """Persist a setting value."""
+    conn.execute(
+        """
+        INSERT INTO app_settings (key, value) VALUES (?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        """,
+        (key, value),
+    )
 
 
 def serialize_log_row(row: sqlite3.Row) -> dict[str, Any]:

@@ -69,6 +69,17 @@ export interface AnalyticsSummary {
   by_disease: Record<string, number>;
   by_review_status?: Record<string, number>;
   by_day?: Array<{ date: string; total: number; diseased: number }>;
+  outbreak_alerts?: Array<{ disease: string; count: number; percentage: number }>;
+}
+
+export interface AuditLog {
+  id: number;
+  actor_id: number | null;
+  actor_name: string;
+  action: string;
+  target: string;
+  details: string;
+  timestamp: string;
 }
 
 export interface ModelInfo {

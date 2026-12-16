@@ -7,6 +7,7 @@ import {
   BarChart3,
   BookOpen,
   Camera,
+  ClipboardList,
   Globe,
   History,
   Leaf,
@@ -69,6 +70,7 @@ export function AppHeader() {
         { href: "/admin/logs", label: "Field Logs & Map", icon: MapPin },
         { href: "/admin/users", label: "User Management", icon: Users },
         { href: "/admin/advice", label: "Treatment Advice", icon: BookOpen },
+        { href: "/admin/audit", label: "Audit Log", icon: ClipboardList },
       ],
     },
     {
