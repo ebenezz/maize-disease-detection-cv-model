@@ -11,14 +11,20 @@ from . import config
 
 IMG_SIZE = (224, 224)
 
+HEALTHY = "Healthy"
+COMMON_RUST = "Common Rust"
+GRAY_LEAF_SPOT = "Gray Leaf Spot"
+NORTHERN_LEAF_BLIGHT = "Northern Leaf Blight"
+
 _LABEL_ALIASES = {
-    "healthy": "Healthy",
-    "common_rust": "Common Rust",
-    "common rust": "Common Rust",
-    "gray_leaf_spot": "Gray Leaf Spot",
-    "gray leaf spot": "Gray Leaf Spot",
-    "northern_leaf_blight": "Northern Leaf Blight",
-    "northern leaf blight": "Northern Leaf Blight",
+    "healthy": HEALTHY,
+    "common_rust": COMMON_RUST,
+    "common rust": COMMON_RUST,
+    "gray_leaf_spot": GRAY_LEAF_SPOT,
+    "gray leaf spot": GRAY_LEAF_SPOT,
+    "northern_leaf_blight": NORTHERN_LEAF_BLIGHT,
+    "northern leaf blight": NORTHERN_LEAF_BLIGHT,
+    "blight": NORTHERN_LEAF_BLIGHT,
 }
 
 
@@ -67,7 +73,8 @@ class MaizePredictor:
             try:
                 import tensorflow as tf  # type: ignore
 
-                interpreter_cls = tf.lite.Interpreter
+                tf_lite: Any = getattr(tf, "lite")
+                interpreter_cls = tf_lite.Interpreter
             except ImportError:
                 interpreter_cls = None
 
@@ -102,10 +109,10 @@ class MaizePredictor:
     def _heuristic_fallback(self, img_arr: np.ndarray, demo_override: str | None) -> dict[str, float]:
         if demo_override == "low_conf":
             return {
-                "Healthy": 0.22,
-                "Common Rust": 0.48,
-                "Gray Leaf Spot": 0.18,
-                "Northern Leaf Blight": 0.12,
+                HEALTHY: 0.22,
+                COMMON_RUST: 0.48,
+                GRAY_LEAF_SPOT: 0.18,
+                NORTHERN_LEAF_BLIGHT: 0.12,
             }
         if demo_override and normalize_label(demo_override) in config.DEFAULT_CLASSES:
             chosen = normalize_label(demo_override)
@@ -122,18 +129,18 @@ class MaizePredictor:
         if brightness < 0.14 or brightness > 0.92:
             # Very dark or washed-out image -> trigger low-confidence guardrail
             return {
-                "Healthy": 0.31,
-                "Common Rust": 0.27,
-                "Gray Leaf Spot": 0.22,
-                "Northern Leaf Blight": 0.20,
+                HEALTHY: 0.31,
+                COMMON_RUST: 0.27,
+                GRAY_LEAF_SPOT: 0.22,
+                NORTHERN_LEAF_BLIGHT: 0.20,
             }
         if green_excess > 0.08:
-            return {"Healthy": 0.86, "Common Rust": 0.06, "Gray Leaf Spot": 0.04, "Northern Leaf Blight": 0.04}
+            return {HEALTHY: 0.86, COMMON_RUST: 0.06, GRAY_LEAF_SPOT: 0.04, NORTHERN_LEAF_BLIGHT: 0.04}
         if rust_signal > 0.12:
-            return {"Healthy": 0.08, "Common Rust": 0.78, "Gray Leaf Spot": 0.08, "Northern Leaf Blight": 0.06}
+            return {HEALTHY: 0.08, COMMON_RUST: 0.78, GRAY_LEAF_SPOT: 0.08, NORTHERN_LEAF_BLIGHT: 0.06}
         if abs(r_mean - g_mean) < 0.05 and b_mean > 0.22:
-            return {"Healthy": 0.07, "Common Rust": 0.09, "Gray Leaf Spot": 0.74, "Northern Leaf Blight": 0.10}
-        return {"Healthy": 0.08, "Common Rust": 0.11, "Gray Leaf Spot": 0.12, "Northern Leaf Blight": 0.69}
+            return {HEALTHY: 0.07, COMMON_RUST: 0.09, GRAY_LEAF_SPOT: 0.74, NORTHERN_LEAF_BLIGHT: 0.10}
+        return {HEALTHY: 0.08, COMMON_RUST: 0.11, GRAY_LEAF_SPOT: 0.12, NORTHERN_LEAF_BLIGHT: 0.69}
 
     def predict(self, image_bytes: bytes, demo_override: str | None = None) -> dict[str, Any]:
         """Run leaf classification on raw uploaded image bytes."""
