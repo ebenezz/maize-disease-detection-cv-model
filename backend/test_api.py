@@ -131,17 +131,21 @@ def test_predict_log_sync_and_agronomist_review_flow(client: TestClient) -> None
             "action": "overridden",
             "verified_label": "Gray Leaf Spot",
             "review_notes": "Rectangular vein-bounded lesions visible.",
+            "review_urgency": "urgent",
         },
     )
     assert reviewed.status_code == 200
     assert reviewed.json()["review_status"] == "overridden"
     assert reviewed.json()["verified_label"] == "Gray Leaf Spot"
+    assert reviewed.json()["review_urgency"] == "urgent"
 
-    # Analytics reflects overridden label
-    analytics = client.get("/analytics", headers=admin_headers).json()
+    # Analytics reflects overridden label & misclassification insights
+    analytics = client.get("/analytics", headers=agro_headers).json()
     assert analytics["total_scans"] == 2
     assert analytics["pending_review_count"] == 0
+    assert analytics["overridden_count"] == 1
     assert analytics["by_disease"]["Gray Leaf Spot"] == 1
+    assert len(analytics["misclassifications"]) == 1
 
     # Export CSV & JSON
     csv_res = client.get("/logs/export?format=csv", headers=admin_headers)

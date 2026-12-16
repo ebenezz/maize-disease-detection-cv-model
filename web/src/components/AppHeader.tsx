@@ -60,7 +60,10 @@ export function AppHeader() {
     {
       title: "Agronomist",
       roles: ["agronomist", "super_admin"],
-      items: [{ href: "/agronomist", label: "Review Queue", icon: Stethoscope }],
+      items: [
+        { href: "/agronomist", label: "Review Queue", icon: Stethoscope },
+        { href: "/agronomist/map", label: "Regional Map & Insights", icon: MapPin },
+      ],
     },
     {
       title: "Super Admin",

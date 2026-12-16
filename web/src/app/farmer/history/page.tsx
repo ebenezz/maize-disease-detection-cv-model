@@ -367,8 +367,23 @@ export default function FarmerHistoryPage() {
                         )}
                         {hasExpertReply && (
                           <div className="mt-2 rounded-lg border border-forest-100 bg-forest-50 px-2.5 py-1.5 text-xs text-forest-800">
-                            <strong>Agronomist ({entry.reviewed_by}):</strong>{" "}
-                            {entry.review_notes || `Confirmed as ${entry.verified_label ?? entry.disease}.`}
+                            <div className="flex flex-wrap items-center justify-between gap-1">
+                              <strong>Agronomist ({entry.reviewed_by}):</strong>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                  entry.review_urgency === "urgent"
+                                    ? "bg-rose-600 text-white"
+                                    : entry.review_urgency === "action_needed"
+                                      ? "bg-amber-600 text-white"
+                                      : "bg-forest-600 text-white"
+                                }`}
+                              >
+                                {(entry.review_urgency ?? "monitor").replace("_", " ")}
+                              </span>
+                            </div>
+                            <div className="mt-0.5">
+                              {entry.review_notes || `Confirmed as ${entry.verified_label ?? entry.disease}.`}
+                            </div>
                           </div>
                         )}
                       </div>

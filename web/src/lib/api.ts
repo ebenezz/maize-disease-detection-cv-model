@@ -230,6 +230,7 @@ export async function submitReviewAction(
     action: "verified" | "overridden";
     verified_label?: string;
     review_notes: string;
+    review_urgency?: "monitor" | "action_needed" | "urgent";
   }
 ): Promise<ScanLog> {
   return apiFetch(`/review-queue/${logId}`, {

@@ -8,6 +8,8 @@ export type ReviewStatus =
   | "verified"
   | "overridden";
 
+export type ReviewUrgency = "monitor" | "action_needed" | "urgent";
+
 export interface User {
   id: number;
   name: string;
@@ -55,6 +57,7 @@ export interface ScanLog {
   reviewed_by: string | null;
   reviewed_at: string | null;
   review_notes: string;
+  review_urgency?: ReviewUrgency;
   client_id: string | null;
   timestamp: string;
 }
@@ -65,6 +68,10 @@ export interface AnalyticsSummary {
   diseased_count: number;
   uncertain_count: number;
   pending_review_count: number;
+  verified_count?: number;
+  overridden_count?: number;
+  ai_agreement_pct?: number;
+  misclassifications?: Array<{ predicted: string; actual: string; count: number }>;
   most_common_disease: string | null;
   by_disease: Record<string, number>;
   by_review_status?: Record<string, number>;

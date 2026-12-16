@@ -124,6 +124,7 @@ class ReviewActionRequest(BaseModel):
     action: str = Field(pattern="^(verified|overridden)$")
     verified_label: str | None = None
     review_notes: str = Field(default="", max_length=500)
+    review_urgency: str = Field(default="monitor", pattern="^(monitor|action_needed|urgent)$")
 
 
 class AdviceUpdateRequest(BaseModel):
@@ -732,10 +733,19 @@ def review_scan(
                 verified_label = ?,
                 reviewed_by = ?,
                 reviewed_at = ?,
-                review_notes = ?
+                review_notes = ?,
+                review_urgency = ?
             WHERE id = ?
             """,
-            (body.action, final_label, reviewer["name"], now, body.review_notes.strip(), log_id),
+            (
+                body.action,
+                final_label,
+                reviewer["name"],
+                now,
+                body.review_notes.strip(),
+                body.review_urgency,
+                log_id,
+            ),
         )
         updated = conn.execute("SELECT * FROM scan_logs WHERE id = ?", (log_id,)).fetchone()
     return serialize_log_row(updated)
@@ -808,11 +818,14 @@ def get_analytics(
     review_counts: Counter[str] = Counter()
     day_totals: Counter[str] = Counter()
     day_diseased: Counter[str] = Counter()
+    misclass_counts: Counter[tuple[str, str]] = Counter()
 
     for row in rows:
         effective_label = row["verified_label"] or row["disease"]
         disease_counts[effective_label] += 1
         review_counts[row["review_status"]] += 1
+        if row["review_status"] == "overridden" and row["verified_label"] and row["verified_label"] != row["disease"]:
+            misclass_counts[(row["disease"], row["verified_label"])] += 1
         day_key = (row["timestamp"] or "")[:10]
         if day_key:
             day_totals[day_key] += 1
@@ -826,6 +839,15 @@ def get_analytics(
             uncertain_count += 1
         if row["review_status"] == "pending_review":
             pending_review_count += 1
+
+    verified_count = review_counts.get("verified", 0)
+    overridden_count = review_counts.get("overridden", 0)
+    reviewed_total = verified_count + overridden_count
+    ai_agreement_pct = round((verified_count / reviewed_total) * 100, 1) if reviewed_total > 0 else 100.0
+    misclassifications = [
+        {"predicted": pred, "actual": actual, "count": count}
+        for (pred, actual), count in misclass_counts.most_common(10)
+    ]
 
     most_common_disease = disease_counts.most_common(1)[0][0] if disease_counts else None
     outbreak_alerts = []
@@ -847,6 +869,10 @@ def get_analytics(
         "diseased_count": diseased_count,
         "uncertain_count": uncertain_count,
         "pending_review_count": pending_review_count,
+        "verified_count": verified_count,
+        "overridden_count": overridden_count,
+        "ai_agreement_pct": ai_agreement_pct,
+        "misclassifications": misclassifications,
         "most_common_disease": most_common_disease,
         "by_disease": dict(disease_counts),
         "by_review_status": dict(review_counts),

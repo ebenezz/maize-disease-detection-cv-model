@@ -133,6 +133,7 @@ def init_db(hash_password_fn, db_path: Path | None = None) -> None:
                 reviewed_by TEXT,
                 reviewed_at TEXT,
                 review_notes TEXT NOT NULL DEFAULT '',
+                review_urgency TEXT NOT NULL DEFAULT 'monitor',
                 client_id TEXT UNIQUE,
                 timestamp TEXT NOT NULL
             );
@@ -182,6 +183,8 @@ def init_db(hash_password_fn, db_path: Path | None = None) -> None:
         log_cols = {row["name"] for row in conn.execute("PRAGMA table_info(scan_logs)").fetchall()}
         if "plot_name" not in log_cols:
             conn.execute("ALTER TABLE scan_logs ADD COLUMN plot_name TEXT NOT NULL DEFAULT ''")
+        if "review_urgency" not in log_cols:
+            conn.execute("ALTER TABLE scan_logs ADD COLUMN review_urgency TEXT NOT NULL DEFAULT 'monitor'")
         _seed_users(conn, hash_password_fn)
         _seed_advice(conn)
 
@@ -271,6 +274,7 @@ def serialize_log_row(row: sqlite3.Row) -> dict[str, Any]:
         "reviewed_by": row["reviewed_by"],
         "reviewed_at": row["reviewed_at"],
         "review_notes": row["review_notes"] or "",
+        "review_urgency": row["review_urgency"] if "review_urgency" in row.keys() and row["review_urgency"] else "monitor",
         "client_id": row["client_id"],
         "timestamp": row["timestamp"],
     }
