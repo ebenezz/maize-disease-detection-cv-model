@@ -111,6 +111,7 @@ def init_db(hash_password_fn, db_path: Path | None = None) -> None:
                 email TEXT NOT NULL UNIQUE,
                 password_hash TEXT NOT NULL,
                 role TEXT NOT NULL CHECK (role IN ('farmer', 'agronomist', 'super_admin')),
+                is_active INTEGER NOT NULL DEFAULT 1,
                 created_at TEXT NOT NULL
             );
 
@@ -123,6 +124,7 @@ def init_db(hash_password_fn, db_path: Path | None = None) -> None:
                 is_uncertain INTEGER NOT NULL DEFAULT 0,
                 lat REAL NOT NULL,
                 lng REAL NOT NULL,
+                plot_name TEXT NOT NULL DEFAULT '',
                 notes TEXT NOT NULL DEFAULT '',
                 image_data_url TEXT,
                 review_status TEXT NOT NULL DEFAULT 'auto_accepted'
@@ -145,11 +147,26 @@ def init_db(hash_password_fn, db_path: Path | None = None) -> None:
                 updated_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS password_resets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT NOT NULL,
+                reset_code TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                used INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_scan_logs_disease ON scan_logs(disease);
             CREATE INDEX IF NOT EXISTS idx_scan_logs_review ON scan_logs(review_status);
             CREATE INDEX IF NOT EXISTS idx_scan_logs_user ON scan_logs(user_id);
             """
         )
+        user_cols = {row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+        if "is_active" not in user_cols:
+            conn.execute("ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
+        log_cols = {row["name"] for row in conn.execute("PRAGMA table_info(scan_logs)").fetchall()}
+        if "plot_name" not in log_cols:
+            conn.execute("ALTER TABLE scan_logs ADD COLUMN plot_name TEXT NOT NULL DEFAULT ''")
         _seed_users(conn, hash_password_fn)
         _seed_advice(conn)
 
@@ -197,6 +214,7 @@ def serialize_log_row(row: sqlite3.Row) -> dict[str, Any]:
         "is_uncertain": bool(row["is_uncertain"]),
         "lat": float(row["lat"]),
         "lng": float(row["lng"]),
+        "plot_name": row["plot_name"] if "plot_name" in row.keys() and row["plot_name"] else "",
         "notes": row["notes"] or "",
         "image_data_url": row["image_data_url"],
         "review_status": row["review_status"],

@@ -13,6 +13,7 @@ export interface User {
   name: string;
   email: string;
   role: Role;
+  is_active?: boolean;
   created_at: string;
 }
 
@@ -46,6 +47,7 @@ export interface ScanLog {
   is_uncertain: boolean;
   lat: number;
   lng: number;
+  plot_name?: string;
   notes: string;
   image_data_url: string | null;
   review_status: ReviewStatus;
@@ -65,6 +67,8 @@ export interface AnalyticsSummary {
   pending_review_count: number;
   most_common_disease: string | null;
   by_disease: Record<string, number>;
+  by_review_status?: Record<string, number>;
+  by_day?: Array<{ date: string; total: number; diseased: number }>;
 }
 
 export interface ModelInfo {
@@ -84,6 +88,7 @@ export interface OfflinePendingLog {
   is_uncertain: boolean;
   lat: number;
   lng: number;
+  plot_name?: string;
   notes: string;
   image_data_url: string | null;
   timestamp: string;

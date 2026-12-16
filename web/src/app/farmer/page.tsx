@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, CheckCircle2, MapPin, Upload, Video, AlertTriangle, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Camera, CheckCircle2, Loader2, MapPin, Printer, Upload, Video, AlertTriangle, Trash2 } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
 import { FieldMap } from "@/components/FieldMap";
+import { ImageLightbox } from "@/components/ImageLightbox";
 import { RoleGuard } from "@/components/RoleGuard";
 import {
   createScanLog,
@@ -50,7 +52,7 @@ function getCurrentCoords(): Promise<{ lat: number; lng: number; fallback: boole
 }
 
 export default function FarmerPage() {
-  const { user, lang, t, isOnline, modelInfo, refreshPendingCount } = useAppContext();
+  const { user, lang, t, isOnline, modelInfo, refreshPendingCount, showToast } = useAppContext();
 
   const [selectedBlob, setSelectedBlob] = useState<Blob | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -58,11 +60,13 @@ export default function FarmerPage() {
   const [analyzing, setAnalyzing] = useState(false);
   const [prediction, setPrediction] = useState<PredictionResult | null>(null);
   const [adviceMap, setAdviceMap] = useState<Record<string, AdviceEntry>>({});
+  const [plotName, setPlotName] = useState("");
   const [notes, setNotes] = useState("");
   const [gpsStatus, setGpsStatus] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [logs, setLogs] = useState<ScanLog[]>([]);
   const [offlineLogs, setOfflineLogs] = useState<OfflinePendingLog[]>([]);
+  const [lightbox, setLightbox] = useState<{ src: string; caption: string } | null>(null);
 
   const [webcamActive, setWebcamActive] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -202,6 +206,7 @@ export default function FarmerPage() {
       is_uncertain: prediction.is_uncertain,
       lat: coords.lat,
       lng: coords.lng,
+      plot_name: plotName.trim(),
       notes: notes.trim(),
       image_data_url: thumbnail,
       timestamp,
@@ -212,6 +217,7 @@ export default function FarmerPage() {
       await refreshPendingCount();
       await loadLogs();
       setGpsStatus(t("savedOffline"));
+      showToast("Saved offline — will sync automatically when online.", "info");
       return;
     }
 
@@ -220,11 +226,13 @@ export default function FarmerPage() {
       await loadLogs();
       setNotes("");
       setGpsStatus(coords.fallback ? t("gpsFallback") : t("savedOnline"));
+      showToast("Detection logged on field map.", "success");
     } catch {
       await enqueueOfflineLog(payload);
       await refreshPendingCount();
       await loadLogs();
       setGpsStatus(t("savedOffline"));
+      showToast("Saved offline — will sync automatically when online.", "info");
     }
   };
 
@@ -244,6 +252,7 @@ export default function FarmerPage() {
       is_uncertain: item.is_uncertain,
       lat: item.lat,
       lng: item.lng,
+      plot_name: item.plot_name ?? "",
       notes: item.notes,
       image_data_url: item.image_data_url,
       review_status: item.is_uncertain ? ("pending_review" as const) : ("auto_accepted" as const),
@@ -268,11 +277,27 @@ export default function FarmerPage() {
 
   return (
     <RoleGuard allowedRoles={["farmer", "agronomist", "super_admin"]}>
-      <div className="grid gap-5">
+      <div className="grid gap-5 pb-20 md:pb-6">
         {/* 1. Capture Section */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-base font-bold text-slate-900">{t("captureTitle")}</h2>
           <p className="mt-1 text-sm text-slate-600">{t("captureHint")}</p>
+
+          {/* Pre-Scan Photo Quality Checklist */}
+          <div className="mt-3 grid gap-2 rounded-xl border border-forest-100 bg-forest-50 p-3 text-xs text-forest-800 sm:grid-cols-3">
+            <div className="flex items-center gap-1.5 font-medium">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-forest-600" />
+              1 leaf filling most of frame
+            </div>
+            <div className="flex items-center gap-1.5 font-medium">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-forest-600" />
+              Even daylight, avoid shadows
+            </div>
+            <div className="flex items-center gap-1.5 font-medium">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-forest-600" />
+              Hold camera 15–20 cm away
+            </div>
+          </div>
 
           <div className="mt-4 flex flex-wrap gap-2.5">
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-forest-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-700">
@@ -299,7 +324,13 @@ export default function FarmerPage() {
 
           {webcamActive && (
             <div className="mt-4 space-y-2">
-              <video ref={videoRef} autoPlay playsInline muted className="max-h-72 w-full rounded-xl bg-black object-cover" />
+              <div className="relative overflow-hidden rounded-xl bg-black">
+                <video ref={videoRef} autoPlay playsInline muted className="max-h-80 w-full object-cover" />
+                <div className="pointer-events-none absolute inset-4 rounded-xl border-2 border-dashed border-emerald-300/80" />
+                <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-slate-950/75 px-3 py-1 text-xs font-medium text-emerald-100">
+                  Center the maize leaf inside the frame
+                </span>
+              </div>
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -341,8 +372,9 @@ export default function FarmerPage() {
               type="button"
               disabled={!selectedBlob || analyzing}
               onClick={() => void handleAnalyze()}
-              className="rounded-lg bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-amber-700 disabled:opacity-50"
             >
+              {analyzing && <Loader2 className="h-4 w-4 animate-spin" />}
               {analyzing ? t("analyzing") : t("analyzeLeaf")}
             </button>
 
@@ -393,14 +425,54 @@ export default function FarmerPage() {
             </div>
 
             <div className="mt-3">
-              <div className="text-2xl font-bold text-forest-700">
-                {prediction.is_uncertain
-                  ? t("uncertainTitle")
-                  : localizedAdvice?.display_name ?? prediction.label}
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="text-2xl font-bold text-forest-700">
+                  {prediction.is_uncertain
+                    ? t("uncertainTitle")
+                    : localizedAdvice?.display_name ?? prediction.label}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="print:hidden inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  Print
+                </button>
               </div>
               <div className="text-sm font-semibold text-slate-600">
                 Confidence: {prediction.confidence_pct}% ({prediction.model_mode})
               </div>
+
+              {prediction.probabilities && Object.keys(prediction.probabilities).length > 0 && (
+                <div className="mt-3 space-y-1.5 rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Class Confidence Breakdown
+                  </div>
+                  {Object.entries(prediction.probabilities)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([cls, prob]) => {
+                      const pct = Math.round(prob * 1000) / 10;
+                      const isTop = cls === prediction.label;
+                      return (
+                        <div key={cls} className="space-y-0.5">
+                          <div className="flex justify-between text-xs font-medium">
+                            <span className={isTop ? "font-bold text-forest-700" : "text-slate-600"}>{cls}</span>
+                            <span className="font-semibold text-slate-800">{pct}%</span>
+                          </div>
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                            <div
+                              className={`h-full rounded-full transition-all duration-500 ${
+                                isTop ? "bg-forest-600" : "bg-slate-400"
+                              }`}
+                              style={{ width: `${Math.max(2, pct)}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
             </div>
 
             {prediction.is_uncertain && (
@@ -434,22 +506,48 @@ export default function FarmerPage() {
               </>
             )}
 
-            <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-              <input
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder={t("fieldNotesPlaceholder")}
-                className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-forest-600"
-              />
-              <button
-                type="button"
-                onClick={() => void handleLogDetection()}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-forest-600 px-4 py-2 text-sm font-semibold text-white hover:bg-forest-700"
-              >
-                <MapPin className="h-4 w-4" />
-                {t("logGps")}
-              </button>
+            <div className="mt-4 space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="font-semibold text-slate-600">Plot / Field:</span>
+                {["North Plot", "South Plot", "Plot A", "Riverbed"].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setPlotName(preset)}
+                    className={`rounded-full px-2.5 py-0.5 font-semibold transition ${
+                      plotName === preset
+                        ? "bg-forest-600 text-white"
+                        : "border border-slate-300 bg-white text-slate-600 hover:bg-forest-50"
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <input
+                  type="text"
+                  value={plotName}
+                  onChange={(e) => setPlotName(e.target.value)}
+                  placeholder="Plot name (e.g. North Plot)"
+                  className="sm:w-48 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-forest-600"
+                />
+                <input
+                  type="text"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder={t("fieldNotesPlaceholder")}
+                  className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-forest-600"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleLogDetection()}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-forest-600 px-4 py-2 text-sm font-semibold text-white hover:bg-forest-700"
+                >
+                  <MapPin className="h-4 w-4" />
+                  {t("logGps")}
+                </button>
+              </div>
             </div>
             {gpsStatus && (
               <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-forest-700">
@@ -464,9 +562,14 @@ export default function FarmerPage() {
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-900">{t("mapTitle")}</h2>
-            <span className="text-xs font-medium text-slate-500">
-              {isOnline ? `${logs.length} synced` : "Offline mode"} · {offlineLogs.length} queued
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-medium text-slate-500">
+                {isOnline ? `${logs.length} synced` : "Offline mode"} · {offlineLogs.length} queued
+              </span>
+              <Link href="/farmer/history" className="text-xs font-semibold text-forest-700 hover:underline">
+                Full History →
+              </Link>
+            </div>
           </div>
 
           <FieldMap logs={combinedMapLogs} />
@@ -480,13 +583,28 @@ export default function FarmerPage() {
               combinedMapLogs.map((entry) => (
                 <li
                   key={entry.client_id ?? entry.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm"
                 >
-                  <div>
-                    <span className="font-semibold text-slate-800">
-                      {entry.verified_label ?? entry.disease}
-                    </span>{" "}
-                    <span className="text-slate-600">({entry.confidence_pct}%)</span>
+                  <div className="flex items-center gap-3">
+                    {entry.image_data_url && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={entry.image_data_url}
+                        alt={entry.disease}
+                        onClick={() =>
+                          setLightbox({
+                            src: entry.image_data_url!,
+                            caption: `${entry.verified_label ?? entry.disease} (${entry.confidence_pct}%)`,
+                          })
+                        }
+                        className="h-12 w-12 cursor-pointer rounded-lg border border-slate-200 object-cover hover:opacity-90"
+                      />
+                    )}
+                    <div>
+                      <span className="font-semibold text-slate-800">
+                        {entry.verified_label ?? entry.disease}
+                      </span>{" "}
+                      <span className="text-slate-600">({entry.confidence_pct}%)</span>
                     {entry.id < 0 && (
                       <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
                         Queued Offline
@@ -502,9 +620,10 @@ export default function FarmerPage() {
                         Verified by Agronomist
                       </span>
                     )}
-                    <div className="text-xs text-slate-500">
-                      {new Date(entry.timestamp).toLocaleString()} @ {entry.lat.toFixed(4)}, {entry.lng.toFixed(4)}
-                      {entry.notes ? ` — ${entry.notes}` : ""}
+                      <div className="text-xs text-slate-500">
+                        {new Date(entry.timestamp).toLocaleString()} @ {entry.lat.toFixed(4)}, {entry.lng.toFixed(4)}
+                        {entry.notes ? ` — ${entry.notes}` : ""}
+                      </div>
                     </div>
                   </div>
                   {entry.id > 0 && (
@@ -523,6 +642,11 @@ export default function FarmerPage() {
           </ul>
         </section>
       </div>
+      <ImageLightbox
+        src={lightbox?.src ?? null}
+        caption={lightbox?.caption}
+        onClose={() => setLightbox(null)}
+      />
     </RoleGuard>
   );
 }

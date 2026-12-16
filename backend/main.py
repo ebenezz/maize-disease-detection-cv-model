@@ -4,8 +4,10 @@ import csv
 import io
 import json
 import os
+import secrets
 from collections import Counter
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Response, UploadFile, status
@@ -64,12 +66,37 @@ class AdminCreateUserRequest(RegisterRequest):
     role: str = Field(pattern="^(farmer|agronomist|super_admin)$")
 
 
+class AdminUpdateUserRequest(BaseModel):
+    role: str | None = Field(default=None, pattern="^(farmer|agronomist|super_admin)$")
+    is_active: bool | None = None
+
+
+class ProfileUpdateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=6, max_length=128)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=120)
+
+
+class ResetPasswordRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=120)
+    reset_code: str = Field(min_length=4, max_length=16)
+    new_password: str = Field(min_length=6, max_length=128)
+
+
 class CreateLogRequest(BaseModel):
     disease: str
     confidence: float = Field(ge=0.0, le=1.0)
     is_uncertain: bool | None = None
     lat: float = Field(ge=-90.0, le=90.0)
     lng: float = Field(ge=-180.0, le=180.0)
+    plot_name: str = Field(default="", max_length=80)
     notes: str = Field(default="", max_length=500)
     image_data_url: str | None = None
     client_id: str | None = Field(default=None, max_length=128)
@@ -117,8 +144,8 @@ def _insert_log_record(conn, user: dict[str, Any], body: CreateLogRequest) -> di
         """
         INSERT INTO scan_logs (
             user_id, farmer_name, disease, confidence, is_uncertain,
-            lat, lng, notes, image_data_url, review_status, client_id, timestamp
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            lat, lng, plot_name, notes, image_data_url, review_status, client_id, timestamp
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             user["id"],
@@ -128,6 +155,7 @@ def _insert_log_record(conn, user: dict[str, Any], body: CreateLogRequest) -> di
             int(is_uncertain),
             float(body.lat),
             float(body.lng),
+            body.plot_name.strip(),
             body.notes.strip(),
             body.image_data_url,
             review_status,
@@ -152,12 +180,15 @@ def login(body: LoginRequest) -> dict[str, Any]:
 
     if not row or not verify_password(body.password, row["password_hash"]):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
+    if not row["is_active"]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is deactivated. Contact an administrator.")
 
     user = {
         "id": row["id"],
         "name": row["name"],
         "email": row["email"],
         "role": row["role"],
+        "is_active": bool(row["is_active"]),
         "created_at": row["created_at"],
     }
     return {"access_token": create_access_token(user), "token_type": "bearer", "user": user}
@@ -179,11 +210,12 @@ def register(body: RegisterRequest) -> dict[str, Any]:
             (body.name.strip(), email, hash_password(body.password), now),
         )
         row = conn.execute(
-            "SELECT id, name, email, role, created_at FROM users WHERE id = ?",
+            "SELECT id, name, email, role, is_active, created_at FROM users WHERE id = ?",
             (cursor.lastrowid,),
         ).fetchone()
 
     user = dict(row)
+    user["is_active"] = bool(user["is_active"])
     return {"access_token": create_access_token(user), "token_type": "bearer", "user": user}
 
 
@@ -192,11 +224,102 @@ def me(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
     return user
 
 
+@app.patch("/auth/profile")
+def update_profile(
+    body: ProfileUpdateRequest,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    clean_name = body.name.strip()
+    with get_db() as conn:
+        conn.execute("UPDATE users SET name = ? WHERE id = ?", (clean_name, user["id"]))
+        conn.execute("UPDATE scan_logs SET farmer_name = ? WHERE user_id = ?", (clean_name, user["id"]))
+        row = conn.execute(
+            "SELECT id, name, email, role, is_active, created_at FROM users WHERE id = ?",
+            (user["id"],),
+        ).fetchone()
+    updated = dict(row)
+    updated["is_active"] = bool(updated["is_active"])
+    return {"access_token": create_access_token(updated), "token_type": "bearer", "user": updated}
+
+
+@app.post("/auth/change-password")
+def change_password(
+    body: ChangePasswordRequest,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, str]:
+    with get_db() as conn:
+        row = conn.execute("SELECT password_hash FROM users WHERE id = ?", (user["id"],)).fetchone()
+        if not row or not verify_password(body.current_password, row["password_hash"]):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect")
+        conn.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?",
+            (hash_password(body.new_password), user["id"]),
+        )
+    return {"status": "password_updated"}
+
+
+@app.post("/auth/forgot-password")
+def forgot_password(body: ForgotPasswordRequest) -> dict[str, Any]:
+    email = body.email.strip().lower()
+    now = datetime.now(timezone.utc)
+    expires_at = (now + timedelta(minutes=15)).isoformat()
+    code = f"{secrets.randbelow(900000) + 100000}"
+
+    with get_db() as conn:
+        user_row = conn.execute("SELECT id FROM users WHERE lower(email) = ?", (email,)).fetchone()
+        if not user_row:
+            return {
+                "message": "If an account with that email exists, a reset code has been generated.",
+                "demo_reset_code": None,
+            }
+        conn.execute("UPDATE password_resets SET used = 1 WHERE lower(email) = ? AND used = 0", (email,))
+        conn.execute(
+            """
+            INSERT INTO password_resets (email, reset_code, expires_at, used, created_at)
+            VALUES (?, ?, ?, 0, ?)
+            """,
+            (email, code, expires_at, now.isoformat()),
+        )
+
+    return {
+        "message": "Reset code generated (valid for 15 minutes). Demo mode displays the code directly.",
+        "demo_reset_code": code,
+    }
+
+
+@app.post("/auth/reset-password")
+def reset_password(body: ResetPasswordRequest) -> dict[str, str]:
+    email = body.email.strip().lower()
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with get_db() as conn:
+        reset_row = conn.execute(
+            """
+            SELECT id, expires_at FROM password_resets
+            WHERE lower(email) = ? AND reset_code = ? AND used = 0
+            ORDER BY id DESC LIMIT 1
+            """,
+            (email, body.reset_code.strip()),
+        ).fetchone()
+        if not reset_row or reset_row["expires_at"] < now_iso:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired reset code")
+
+        user_row = conn.execute("SELECT id FROM users WHERE lower(email) = ?", (email,)).fetchone()
+        if not user_row:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found")
+
+        conn.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?",
+            (hash_password(body.new_password), user_row["id"]),
+        )
+        conn.execute("UPDATE password_resets SET used = 1 WHERE id = ?", (reset_row["id"],))
+    return {"status": "password_reset"}
+
+
 @app.get("/admin/users")
 def list_users(_admin: dict[str, Any] = Depends(require_roles("super_admin"))) -> list[dict[str, Any]]:
     with get_db() as conn:
-        rows = conn.execute("SELECT id, name, email, role, created_at FROM users ORDER BY id").fetchall()
-    return [dict(row) for row in rows]
+        rows = conn.execute("SELECT id, name, email, role, is_active, created_at FROM users ORDER BY id").fetchall()
+    return [{**dict(row), "is_active": bool(row["is_active"])} for row in rows]
 
 
 @app.post("/admin/users", status_code=status.HTTP_201_CREATED)
@@ -212,16 +335,59 @@ def create_user(
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email is already registered")
         cursor = conn.execute(
             """
-            INSERT INTO users (name, email, password_hash, role, created_at)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO users (name, email, password_hash, role, is_active, created_at)
+            VALUES (?, ?, ?, ?, 1, ?)
             """,
             (body.name.strip(), email, hash_password(body.password), body.role, now),
         )
         row = conn.execute(
-            "SELECT id, name, email, role, created_at FROM users WHERE id = ?",
+            "SELECT id, name, email, role, is_active, created_at FROM users WHERE id = ?",
             (cursor.lastrowid,),
         ).fetchone()
-    return dict(row)
+    return {**dict(row), "is_active": bool(row["is_active"])}
+
+
+@app.patch("/admin/users/{user_id}")
+def update_user(
+    user_id: int,
+    body: AdminUpdateUserRequest,
+    admin: dict[str, Any] = Depends(require_roles("super_admin")),
+) -> dict[str, Any]:
+    if user_id == admin["id"] and body.is_active is False:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot deactivate your own account")
+    if user_id == admin["id"] and body.role and body.role != "super_admin":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot demote your own admin role")
+
+    with get_db() as conn:
+        existing = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        new_role = body.role if body.role is not None else existing["role"]
+        new_active = int(body.is_active) if body.is_active is not None else existing["is_active"]
+        conn.execute(
+            "UPDATE users SET role = ?, is_active = ? WHERE id = ?",
+            (new_role, new_active, user_id),
+        )
+        row = conn.execute(
+            "SELECT id, name, email, role, is_active, created_at FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+    return {**dict(row), "is_active": bool(row["is_active"])}
+
+
+@app.delete("/admin/users/{user_id}")
+def delete_user(
+    user_id: int,
+    admin: dict[str, Any] = Depends(require_roles("super_admin")),
+) -> dict[str, Any]:
+    if user_id == admin["id"]:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot delete your own account")
+    with get_db() as conn:
+        existing = conn.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+    return {"deleted": user_id}
 
 
 @app.post("/predict")
@@ -251,6 +417,10 @@ def list_logs(
     disease: str | None = Query(default=None),
     uncertain: bool | None = Query(default=None),
     review_status: str | None = Query(default=None),
+    plot_name: str | None = Query(default=None),
+    search: str | None = Query(default=None),
+    start_date: str | None = Query(default=None),
+    end_date: str | None = Query(default=None),
     mine: bool = Query(default=False),
     user: dict[str, Any] = Depends(get_current_user),
 ) -> list[dict[str, Any]]:
@@ -269,6 +439,19 @@ def list_logs(
     if review_status and review_status != "all":
         clauses.append("review_status = ?")
         params.append(review_status)
+    if plot_name and plot_name != "all":
+        clauses.append("plot_name = ?")
+        params.append(plot_name)
+    if search and search.strip():
+        like = f"%{search.strip()}%"
+        clauses.append("(farmer_name LIKE ? OR notes LIKE ? OR disease LIKE ? OR plot_name LIKE ?)")
+        params.extend([like, like, like, like])
+    if start_date and start_date.strip():
+        clauses.append("substr(timestamp, 1, 10) >= ?")
+        params.append(start_date.strip())
+    if end_date and end_date.strip():
+        clauses.append("substr(timestamp, 1, 10) <= ?")
+        params.append(end_date.strip())
 
     where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     with get_db() as conn:
@@ -354,6 +537,7 @@ def export_logs(
         "is_uncertain",
         "lat",
         "lng",
+        "plot_name",
         "review_status",
         "verified_label",
         "reviewed_by",
@@ -487,10 +671,19 @@ def get_analytics(
     uncertain_count = 0
     pending_review_count = 0
     disease_counts: Counter[str] = Counter()
+    review_counts: Counter[str] = Counter()
+    day_totals: Counter[str] = Counter()
+    day_diseased: Counter[str] = Counter()
 
     for row in rows:
         effective_label = row["verified_label"] or row["disease"]
         disease_counts[effective_label] += 1
+        review_counts[row["review_status"]] += 1
+        day_key = (row["timestamp"] or "")[:10]
+        if day_key:
+            day_totals[day_key] += 1
+            if effective_label != "Healthy":
+                day_diseased[day_key] += 1
         if effective_label == "Healthy":
             healthy_count += 1
         else:
@@ -501,6 +694,10 @@ def get_analytics(
             pending_review_count += 1
 
     most_common_disease = disease_counts.most_common(1)[0][0] if disease_counts else None
+    by_day = [
+        {"date": day, "total": day_totals[day], "diseased": day_diseased[day]}
+        for day in sorted(day_totals.keys())[-14:]
+    ]
     return {
         "total_scans": total_scans,
         "healthy_count": healthy_count,
@@ -509,6 +706,8 @@ def get_analytics(
         "pending_review_count": pending_review_count,
         "most_common_disease": most_common_disease,
         "by_disease": dict(disease_counts),
+        "by_review_status": dict(review_counts),
+        "by_day": by_day,
     }
 
 

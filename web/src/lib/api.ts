@@ -80,6 +80,43 @@ export async function fetchMe(): Promise<User> {
   return apiFetch("/auth/me");
 }
 
+export async function updateProfileRequest(name: string): Promise<{ access_token: string; user: User }> {
+  return apiFetch("/auth/profile", {
+    method: "PATCH",
+    body: JSON.stringify({ name }),
+  });
+}
+
+export async function changePasswordRequest(
+  current_password: string,
+  new_password: string
+): Promise<{ status: string }> {
+  return apiFetch("/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({ current_password, new_password }),
+  });
+}
+
+export async function forgotPasswordRequest(
+  email: string
+): Promise<{ message: string; demo_reset_code: string | null }> {
+  return apiFetch("/auth/forgot-password", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function resetPasswordRequest(
+  email: string,
+  reset_code: string,
+  new_password: string
+): Promise<{ status: string }> {
+  return apiFetch("/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({ email, reset_code, new_password }),
+  });
+}
+
 export async function predictLeafImage(file: Blob, demoOverride?: string): Promise<PredictionResult> {
   const form = new FormData();
   form.append("file", file, "leaf.jpg");
@@ -96,12 +133,20 @@ export async function fetchLogs(params?: {
   disease?: string;
   uncertain?: boolean;
   review_status?: string;
+  plot_name?: string;
+  search?: string;
+  start_date?: string;
+  end_date?: string;
   mine?: boolean;
 }): Promise<ScanLog[]> {
   const query = new URLSearchParams();
   if (params?.disease && params.disease !== "all") query.set("disease", params.disease);
   if (params?.uncertain !== undefined) query.set("uncertain", String(params.uncertain));
   if (params?.review_status && params.review_status !== "all") query.set("review_status", params.review_status);
+  if (params?.plot_name && params.plot_name !== "all") query.set("plot_name", params.plot_name);
+  if (params?.search?.trim()) query.set("search", params.search.trim());
+  if (params?.start_date) query.set("start_date", params.start_date);
+  if (params?.end_date) query.set("end_date", params.end_date);
   if (params?.mine) query.set("mine", "true");
   const qs = query.toString();
   return apiFetch(`/logs${qs ? `?${qs}` : ""}`);
@@ -113,6 +158,7 @@ export async function createScanLog(payload: {
   is_uncertain: boolean;
   lat: number;
   lng: number;
+  plot_name?: string;
   notes?: string;
   image_data_url?: string | null;
   client_id?: string;
@@ -131,6 +177,7 @@ export async function syncOfflineLogs(
     is_uncertain: boolean;
     lat: number;
     lng: number;
+    plot_name?: string;
     notes: string;
     image_data_url: string | null;
     client_id: string;
@@ -233,4 +280,28 @@ export async function createAdminUser(payload: {
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+export async function updateAdminUser(
+  userId: number,
+  payload: { role?: Role; is_active?: boolean }
+): Promise<User> {
+  return apiFetch(`/admin/users/${userId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteAdminUser(userId: number): Promise<void> {
+  await apiFetch(`/admin/users/${userId}`, { method: "DELETE" });
+}
+
+export async function fetchConfusionMatrixBlobUrl(): Promise<string | null> {
+  const token = getStoredToken();
+  const res = await fetch(`${API_BASE}/model-info/confusion-matrix`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  });
+  if (!res.ok) return null;
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
 }

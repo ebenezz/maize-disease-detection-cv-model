@@ -34,7 +34,7 @@ export function RoleGuard({
     return (
       <div className="min-h-screen bg-forest-50">
         <AppHeader />
-        <main className="mx-auto max-w-xl px-4 py-10">
+        <main className="mx-auto max-w-xl px-4 py-10 md:pl-72">
           <div className="rounded-xl border border-rose-200 bg-white p-6 text-center shadow-sm">
             <h2 className="text-lg font-bold text-rose-700">Access Restricted</h2>
             <p className="mt-2 text-sm text-slate-600">
@@ -49,7 +49,9 @@ export function RoleGuard({
   return (
     <div className="min-h-screen bg-forest-50">
       <AppHeader />
-      <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+      <div className="md:pl-64">
+        <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">{children}</main>
+      </div>
     </div>
   );
 }

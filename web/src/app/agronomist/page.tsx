@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, CheckCircle2, Edit3, Stethoscope } from "lucide-react";
+import { Check, CheckCircle2, Edit3, ImageOff, Stethoscope, ZoomIn } from "lucide-react";
+import { useAppContext } from "@/components/AppProvider";
+import { ImageLightbox } from "@/components/ImageLightbox";
 import { RoleGuard } from "@/components/RoleGuard";
 import { fetchReviewQueue, submitReviewAction } from "@/lib/api";
 import type { ScanLog } from "@/lib/types";
@@ -9,12 +11,14 @@ import type { ScanLog } from "@/lib/types";
 const CLASSES = ["Healthy", "Common Rust", "Gray Leaf Spot", "Northern Leaf Blight"];
 
 export default function AgronomistPage() {
+  const { showToast } = useAppContext();
   const [statusFilter, setStatusFilter] = useState("pending_review");
   const [items, setItems] = useState<ScanLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedLabel, setSelectedLabel] = useState<Record<number, string>>({});
   const [reviewNotes, setReviewNotes] = useState<Record<number, string>>({});
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<{ src: string; caption: string } | null>(null);
 
   const loadQueue = useCallback(async () => {
     setLoading(true);
@@ -33,22 +37,27 @@ export default function AgronomistPage() {
   const handleReview = async (log: ScanLog, action: "verified" | "overridden") => {
     setFeedback(null);
     const chosenLabel = selectedLabel[log.id] ?? log.disease;
-    await submitReviewAction(log.id, {
-      action,
-      verified_label: action === "overridden" ? chosenLabel : log.disease,
-      review_notes: reviewNotes[log.id] ?? "",
-    });
-    setFeedback(
-      action === "verified"
-        ? `Scan #${log.id} verified as ${log.disease}.`
-        : `Scan #${log.id} overridden to ${chosenLabel}.`
-    );
-    await loadQueue();
+    try {
+      await submitReviewAction(log.id, {
+        action,
+        verified_label: action === "overridden" ? chosenLabel : log.disease,
+        review_notes: reviewNotes[log.id] ?? "",
+      });
+      const msg =
+        action === "verified"
+          ? `Scan #${log.id} verified as ${log.disease}.`
+          : `Scan #${log.id} overridden to ${chosenLabel}.`;
+      setFeedback(msg);
+      showToast(msg, "success");
+      await loadQueue();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to submit review", "error");
+    }
   };
 
   return (
     <RoleGuard allowedRoles={["agronomist", "super_admin"]}>
-      <div className="space-y-5">
+      <div className="space-y-5 pb-20 md:pb-6">
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -122,21 +131,38 @@ export default function AgronomistPage() {
                         log.review_status === "pending_review"
                           ? "bg-amber-100 text-amber-800"
                           : log.review_status === "overridden"
-                          ? "bg-blue-100 text-blue-800"
-                          : "bg-emerald-100 text-emerald-800"
+                          ? "bg-amber-100 text-amber-900"
+                          : "bg-forest-100 text-forest-700"
                       }`}
                     >
                       {log.review_status.replace("_", " ")}
                     </span>
                   </div>
 
-                  {log.image_data_url && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={log.image_data_url}
-                      alt={`Leaf scan ${log.id}`}
-                      className="mt-3 h-44 w-full rounded-xl border border-slate-200 object-cover"
-                    />
+                  {log.image_data_url ? (
+                    <div
+                      onClick={() =>
+                        setLightbox({
+                          src: log.image_data_url!,
+                          caption: `Scan #${log.id} · ${log.farmer_name} (${log.disease} ${log.confidence_pct}%)`,
+                        })
+                      }
+                      className="group relative mt-3 cursor-pointer overflow-hidden rounded-xl border border-slate-200"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={log.image_data_url}
+                        alt={`Leaf scan ${log.id}`}
+                        className="h-44 w-full object-cover transition group-hover:scale-[1.02]"
+                      />
+                      <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-slate-900/75 px-2.5 py-1 text-[11px] font-medium text-white">
+                        <ZoomIn className="h-3 w-3" /> Zoom
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="mt-3 flex h-24 items-center justify-center gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50 text-xs text-slate-400">
+                      <ImageOff className="h-4 w-4" /> No image thumbnail attached
+                    </div>
                   )}
 
                   <div className="mt-3 space-y-1 text-xs text-slate-600">
@@ -198,7 +224,7 @@ export default function AgronomistPage() {
                     <button
                       type="button"
                       onClick={() => void handleReview(log, "overridden")}
-                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-700"
                     >
                       <Edit3 className="h-3.5 w-3.5" />
                       Override Label
@@ -210,6 +236,11 @@ export default function AgronomistPage() {
           </div>
         )}
       </div>
+      <ImageLightbox
+        src={lightbox?.src ?? null}
+        caption={lightbox?.caption}
+        onClose={() => setLightbox(null)}
+      />
     </RoleGuard>
   );
 }

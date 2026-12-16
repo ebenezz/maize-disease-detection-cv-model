@@ -17,3 +17,9 @@ body {
 .leaflet-container {
   z-index: 1;
 }
+
+@media print {
+  body {
+    background: #ffffff;
+  }
+}

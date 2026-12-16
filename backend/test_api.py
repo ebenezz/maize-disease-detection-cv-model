@@ -170,3 +170,70 @@ def test_advice_update_persists(client: TestClient) -> None:
     assert res.json()["summary"] == "Updated rust summary."
     advice_map = client.get("/advice").json()
     assert advice_map["Common Rust"]["summary"] == "Updated rust summary."
+
+
+def test_admin_user_management_and_log_filters(client: TestClient) -> None:
+    admin_headers = _login(client, "admin@maize.local", "admin123")
+
+    created = client.post(
+        "/admin/users",
+        headers=admin_headers,
+        json={
+            "name": "Field Scout 2",
+            "email": "scout2@maize.local",
+            "password": "password123",
+            "role": "farmer",
+        },
+    )
+    assert created.status_code == 201
+    uid = created.json()["id"]
+    assert created.json()["is_active"] is True
+
+    # Promote to agronomist and deactivate
+    updated = client.patch(
+        f"/admin/users/{uid}",
+        headers=admin_headers,
+        json={"role": "agronomist", "is_active": False},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["role"] == "agronomist"
+    assert updated.json()["is_active"] is False
+
+    # Deactivated user cannot log in
+    blocked = client.post("/auth/login", json={"email": "scout2@maize.local", "password": "password123"})
+    assert blocked.status_code == 403
+
+    # Delete user
+    deleted = client.delete(f"/admin/users/{uid}", headers=admin_headers)
+    assert deleted.status_code == 200
+
+
+def test_profile_and_password_reset_flow(client: TestClient) -> None:
+    farmer_headers = _login(client, "farmer@maize.local", "farmer123")
+
+    # Update profile name
+    prof = client.patch("/auth/profile", headers=farmer_headers, json={"name": "Abebe Bekele"})
+    assert prof.status_code == 200
+    assert prof.json()["user"]["name"] == "Abebe Bekele"
+
+    # Change password
+    chg = client.post(
+        "/auth/change-password",
+        headers=farmer_headers,
+        json={"current_password": "farmer123", "new_password": "newpass123"},
+    )
+    assert chg.status_code == 200
+    _login(client, "farmer@maize.local", "newpass123")
+
+    # Forgot + reset password
+    forgot = client.post("/auth/forgot-password", json={"email": "farmer@maize.local"})
+    assert forgot.status_code == 200
+    code = forgot.json()["demo_reset_code"]
+    assert code
+
+    reset = client.post(
+        "/auth/reset-password",
+        json={"email": "farmer@maize.local", "reset_code": code, "new_password": "farmer123"},
+    )
+    assert reset.status_code == 200
+    _login(client, "farmer@maize.local", "farmer123")

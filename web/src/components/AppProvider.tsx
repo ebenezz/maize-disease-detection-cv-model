@@ -11,10 +11,17 @@ import {
   registerRequest,
   saveAuthSession,
   syncOfflineLogs,
+  updateProfileRequest,
 } from "@/lib/api";
 import { UI_STRINGS, type LanguageCode } from "@/lib/i18n";
 import { listOfflineLogs, removeOfflineLogs } from "@/lib/offlineQueue";
 import type { ModelInfo, User } from "@/lib/types";
+
+interface ToastItem {
+  id: number;
+  message: string;
+  variant: "success" | "error" | "info";
+}
 
 interface AppContextValue {
   user: User | null;
@@ -27,9 +34,11 @@ interface AppContextValue {
   modelInfo: ModelInfo | null;
   login: (email: string, password: string) => Promise<User>;
   register: (name: string, email: string, password: string) => Promise<User>;
+  updateProfile: (name: string) => Promise<User>;
   logout: () => void;
   refreshPendingCount: () => Promise<void>;
   syncPending: () => Promise<number>;
+  showToast: (message: string, variant?: "success" | "error" | "info") => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -43,6 +52,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isOnline, setIsOnline] = useState(true);
   const [pendingCount, setPendingCount] = useState(0);
   const [modelInfo, setModelInfo] = useState<ModelInfo | null>(null);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const showToast = useCallback((message: string, variant: "success" | "error" | "info" = "info") => {
+    const id = Date.now() + Math.floor(Math.random() * 1000);
+    setToasts((prev) => [...prev.slice(-3), { id, message, variant }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((item) => item.id !== id));
+    }, 3600);
+  }, []);
 
   const refreshPendingCount = useCallback(async () => {
     try {
@@ -154,6 +172,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   }, []);
 
+  const updateProfile = useCallback(async (name: string): Promise<User> => {
+    const res = await updateProfileRequest(name);
+    saveAuthSession(res.access_token, res.user);
+    setUser(res.user);
+    return res.user;
+  }, []);
+
   const logout = useCallback(() => {
     clearAuthSession();
     setUser(null);
@@ -173,12 +198,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         modelInfo,
         login,
         register,
+        updateProfile,
         logout,
         refreshPendingCount,
         syncPending,
+        showToast,
       }}
     >
       {children}
+      {toasts.length > 0 && (
+        <div
+          aria-live="polite"
+          className="print:hidden fixed bottom-20 right-4 z-50 flex max-w-sm flex-col gap-2 sm:bottom-5"
+        >
+          {toasts.map((toast) => (
+            <div
+              key={toast.id}
+              className={`rounded-xl border px-4 py-2.5 text-sm font-medium shadow-lg backdrop-blur-sm transition ${
+                toast.variant === "success"
+                  ? "border-forest-600 bg-forest-800 text-white"
+                  : toast.variant === "error"
+                    ? "border-rose-300 bg-rose-700 text-white"
+                    : "border-slate-200 bg-slate-900 text-white"
+              }`}
+            >
+              {toast.message}
+            </div>
+          ))}
+        </div>
+      )}
     </AppContext.Provider>
   );
 }
