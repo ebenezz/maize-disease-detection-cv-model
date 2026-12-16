@@ -18,12 +18,7 @@ web/node_modules/
 web/.next/
 web/out/
 
-# Trained model artifacts (keep labels.txt & metadata tracked)
-*.h5
-*.keras
-*.tflite
-*.pb
-ml/checkpoints/
+# Training logs (keep trained model checkpoints, labels.txt & confusion matrix tracked)
 ml/logs/
 
 # OS & editor files
