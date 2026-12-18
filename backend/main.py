@@ -128,10 +128,15 @@ class SyncLogsRequest(BaseModel):
 
 
 class ReviewActionRequest(BaseModel):
-    action: str = Field(pattern="^(verified|overridden)$")
+    action: str = Field(pattern="^(verified|overridden|retake_requested)$")
     verified_label: str | None = None
     review_notes: str = Field(default="", max_length=500)
     review_urgency: str = Field(default="monitor", pattern="^(monitor|action_needed|urgent)$")
+
+
+class AdvisoryBroadcastRequest(BaseModel):
+    title: str = Field(min_length=2, max_length=120)
+    message: str = Field(min_length=3, max_length=1000)
 
 
 class AdviceUpdateRequest(BaseModel):
@@ -741,7 +746,7 @@ def review_scan(
                 detail="verified_label is required when overriding a scan",
             )
 
-        final_label = body.verified_label or existing["disease"]
+        final_label = None if body.action == "retake_requested" else (body.verified_label or existing["disease"])
         now = utc_now_iso()
         conn.execute(
             """
@@ -766,15 +771,42 @@ def review_scan(
         )
         updated = conn.execute("SELECT * FROM scan_logs WHERE id = ?", (log_id,)).fetchone()
         if existing["user_id"]:
-            urgency_label = body.review_urgency.replace("_", " ").upper()
+            if body.action == "retake_requested":
+                create_notification(
+                    conn,
+                    existing["user_id"],
+                    f"Photo Retake Requested (Scan #{log_id})",
+                    body.review_notes.strip() or f"{reviewer['name']} requested a clearer photo in better daylight.",
+                    "/farmer/history",
+                )
+            else:
+                urgency_label = body.review_urgency.replace("_", " ").upper()
+                create_notification(
+                    conn,
+                    existing["user_id"],
+                    f"Agronomist Review ({urgency_label})",
+                    f"{reviewer['name']} marked Scan #{log_id} as {final_label}.",
+                    "/farmer/history",
+                )
+    return serialize_log_row(updated)
+
+
+@app.post("/agronomist/advisory", status_code=status.HTTP_201_CREATED)
+def broadcast_field_advisory(
+    body: AdvisoryBroadcastRequest,
+    reviewer: dict[str, Any] = Depends(require_roles("agronomist", "super_admin")),
+) -> dict[str, Any]:
+    with get_db() as conn:
+        farmers = conn.execute("SELECT id FROM users WHERE role = 'farmer' AND is_active = 1").fetchall()
+        for farmer in farmers:
             create_notification(
                 conn,
-                existing["user_id"],
-                f"Agronomist Review ({urgency_label})",
-                f"{reviewer['name']} marked Scan #{log_id} as {final_label}.",
-                "/farmer/history",
+                farmer["id"],
+                f"Field Advisory: {body.title.strip()}",
+                f"{body.message.strip()} — {reviewer['name']}",
+                "/farmer/guide",
             )
-    return serialize_log_row(updated)
+    return {"sent_count": len(farmers)}
 
 
 @app.get("/advice")

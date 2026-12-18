@@ -238,7 +238,7 @@ export async function fetchReviewQueue(statusFilter: string): Promise<ScanLog[]>
 export async function submitReviewAction(
   logId: number,
   payload: {
-    action: "verified" | "overridden";
+    action: "verified" | "overridden" | "retake_requested";
     verified_label?: string;
     review_notes: string;
     review_urgency?: "monitor" | "action_needed" | "urgent";
@@ -374,6 +374,13 @@ export async function submitSupportMessage(payload: {
 
 export async function fetchAdminSupport(): Promise<SupportMessage[]> {
   return apiFetch("/admin/support");
+}
+
+export async function sendFieldAdvisory(title: string, message: string): Promise<{ sent_count: number }> {
+  return apiFetch("/agronomist/advisory", {
+    method: "POST",
+    body: JSON.stringify({ title, message }),
+  });
 }
 
 export async function fetchConfusionMatrixBlobUrl(): Promise<string | null> {

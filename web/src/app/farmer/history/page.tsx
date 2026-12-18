@@ -265,6 +265,7 @@ export default function FarmerHistoryPage() {
               <option value="pending_review">Pending Review</option>
               <option value="verified">Verified</option>
               <option value="overridden">Overridden</option>
+              <option value="retake_requested">Retake Requested</option>
             </select>
           </div>
 
@@ -348,12 +349,14 @@ export default function FarmerHistoryPage() {
                             className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                               entry.id < 0 || entry.review_status === "pending_review"
                                 ? "bg-amber-100 text-amber-800"
-                                : entry.review_status === "overridden"
-                                  ? "bg-amber-100 text-amber-900"
-                                  : "bg-forest-100 text-forest-700"
+                                : entry.review_status === "retake_requested"
+                                  ? "bg-rose-100 text-rose-700"
+                                  : entry.review_status === "overridden"
+                                    ? "bg-amber-100 text-amber-900"
+                                    : "bg-forest-100 text-forest-700"
                             }`}
                           >
-                            {entry.id < 0 ? "Queued Offline" : entry.review_status.replace("_", " ")}
+                            {entry.id < 0 ? "Queued Offline" : entry.review_status.replaceAll("_", " ")}
                           </span>
                           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
                             {entry.lat.toFixed(4)}, {entry.lng.toFixed(4)}

@@ -275,3 +275,44 @@ def test_super_admin_audit_model_settings_and_retraining_export(client: TestClie
     audit = client.get("/admin/audit", headers=admin_headers).json()
     actions = {entry["action"] for entry in audit}
     assert {"update_model_settings", "reset_user_password", "export_retraining_bundle"}.issubset(actions)
+
+
+def test_agronomist_retake_and_advisory_broadcast(client: TestClient) -> None:
+    farmer_headers = _login(client, "farmer@maize.local", "farmer123")
+    agro_headers = _login(client, "agronomist@maize.local", "agro123")
+
+    created = client.post(
+        "/logs",
+        headers=farmer_headers,
+        json={
+            "disease": "Common Rust",
+            "confidence": 0.42,
+            "is_uncertain": True,
+            "lat": 9.03,
+            "lng": 38.74,
+            "notes": "Blurry leaf photo",
+        },
+    )
+    assert created.status_code == 201
+    log_id = created.json()["id"]
+
+    retake = client.put(
+        f"/review-queue/{log_id}",
+        headers=agro_headers,
+        json={"action": "retake_requested", "review_notes": "Please retake in daylight."},
+    )
+    assert retake.status_code == 200
+    assert retake.json()["review_status"] == "retake_requested"
+
+    advisory = client.post(
+        "/agronomist/advisory",
+        headers=agro_headers,
+        json={"title": "Scout for Rust", "message": "Check lower leaves after rain."},
+    )
+    assert advisory.status_code == 201
+    assert advisory.json()["sent_count"] >= 1
+
+    notifs = client.get("/notifications", headers=farmer_headers).json()
+    titles = [n["title"] for n in notifs]
+    assert any("Photo Retake Requested" in t for t in titles)
+    assert any("Field Advisory: Scout for Rust" in t for t in titles)

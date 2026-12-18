@@ -128,7 +128,7 @@ def init_db(hash_password_fn, db_path: Path | None = None) -> None:
                 notes TEXT NOT NULL DEFAULT '',
                 image_data_url TEXT,
                 review_status TEXT NOT NULL DEFAULT 'auto_accepted'
-                    CHECK (review_status IN ('auto_accepted', 'pending_review', 'verified', 'overridden')),
+                    CHECK (review_status IN ('auto_accepted', 'pending_review', 'verified', 'overridden', 'retake_requested')),
                 verified_label TEXT,
                 reviewed_by TEXT,
                 reviewed_at TEXT,
@@ -205,6 +205,55 @@ def init_db(hash_password_fn, db_path: Path | None = None) -> None:
             conn.execute("ALTER TABLE scan_logs ADD COLUMN plot_name TEXT NOT NULL DEFAULT ''")
         if "review_urgency" not in log_cols:
             conn.execute("ALTER TABLE scan_logs ADD COLUMN review_urgency TEXT NOT NULL DEFAULT 'monitor'")
+        table_sql_row = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'scan_logs'"
+        ).fetchone()
+        if table_sql_row and "retake_requested" not in (table_sql_row["sql"] or ""):
+            conn.executescript(
+                """
+                PRAGMA foreign_keys = OFF;
+                ALTER TABLE scan_logs RENAME TO scan_logs_old;
+                CREATE TABLE scan_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                    farmer_name TEXT NOT NULL,
+                    disease TEXT NOT NULL,
+                    confidence REAL NOT NULL,
+                    is_uncertain INTEGER NOT NULL DEFAULT 0,
+                    lat REAL NOT NULL,
+                    lng REAL NOT NULL,
+                    plot_name TEXT NOT NULL DEFAULT '',
+                    notes TEXT NOT NULL DEFAULT '',
+                    image_data_url TEXT,
+                    review_status TEXT NOT NULL DEFAULT 'auto_accepted'
+                        CHECK (review_status IN ('auto_accepted', 'pending_review', 'verified', 'overridden', 'retake_requested')),
+                    verified_label TEXT,
+                    reviewed_by TEXT,
+                    reviewed_at TEXT,
+                    review_notes TEXT NOT NULL DEFAULT '',
+                    review_urgency TEXT NOT NULL DEFAULT 'monitor',
+                    client_id TEXT UNIQUE,
+                    timestamp TEXT NOT NULL
+                );
+                INSERT INTO scan_logs (
+                    id, user_id, farmer_name, disease, confidence, is_uncertain,
+                    lat, lng, plot_name, notes, image_data_url, review_status,
+                    verified_label, reviewed_by, reviewed_at, review_notes,
+                    review_urgency, client_id, timestamp
+                )
+                SELECT
+                    id, user_id, farmer_name, disease, confidence, is_uncertain,
+                    lat, lng, plot_name, notes, image_data_url, review_status,
+                    verified_label, reviewed_by, reviewed_at, review_notes,
+                    review_urgency, client_id, timestamp
+                FROM scan_logs_old;
+                DROP TABLE scan_logs_old;
+                CREATE INDEX IF NOT EXISTS idx_scan_logs_disease ON scan_logs(disease);
+                CREATE INDEX IF NOT EXISTS idx_scan_logs_review ON scan_logs(review_status);
+                CREATE INDEX IF NOT EXISTS idx_scan_logs_user ON scan_logs(user_id);
+                PRAGMA foreign_keys = ON;
+                """
+            )
         _seed_users(conn, hash_password_fn)
         _seed_advice(conn)
 

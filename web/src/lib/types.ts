@@ -6,7 +6,8 @@ export type ReviewStatus =
   | "auto_accepted"
   | "pending_review"
   | "verified"
-  | "overridden";
+  | "overridden"
+  | "retake_requested";
 
 export type ReviewUrgency = "monitor" | "action_needed" | "urgent";
 

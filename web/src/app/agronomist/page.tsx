@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Edit3, Eye, ImageOff, MapPin, Search, Stethoscope, X, ZoomIn } from "lucide-react";
+import { Check, Edit3, Eye, ImageOff, MapPin, Megaphone, RotateCcw, Search, Stethoscope, X, ZoomIn } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { RoleGuard } from "@/components/RoleGuard";
-import { fetchReviewQueue, submitReviewAction } from "@/lib/api";
+import { fetchReviewQueue, sendFieldAdvisory, submitReviewAction } from "@/lib/api";
 import type { ReviewUrgency, ScanLog } from "@/lib/types";
 
 const CLASSES = ["Healthy", "Common Rust", "Gray Leaf Spot", "Northern Leaf Blight"];
@@ -25,6 +25,11 @@ export default function AgronomistPage() {
   const [chosenUrgency, setChosenUrgency] = useState<ReviewUrgency>("monitor");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const [advisoryOpen, setAdvisoryOpen] = useState(false);
+  const [advisoryTitle, setAdvisoryTitle] = useState("");
+  const [advisoryMsg, setAdvisoryMsg] = useState("");
+  const [sendingAdvisory, setSendingAdvisory] = useState(false);
 
   const [lightbox, setLightbox] = useState<{ src: string; caption: string } | null>(null);
 
@@ -50,7 +55,7 @@ export default function AgronomistPage() {
     setNotes(log.review_notes ?? "");
   };
 
-  const handleReview = async (action: "verified" | "overridden") => {
+  const handleReview = async (action: "verified" | "overridden" | "retake_requested") => {
     if (!activeLog) return;
     setSubmitting(true);
     try {
@@ -63,8 +68,10 @@ export default function AgronomistPage() {
       showToast(
         action === "verified"
           ? `Scan #${activeLog.id} verified as ${activeLog.disease}.`
-          : `Scan #${activeLog.id} overridden to ${chosenLabel}.`,
-        "success"
+          : action === "overridden"
+            ? `Scan #${activeLog.id} overridden to ${chosenLabel}.`
+            : `Requested photo retake for Scan #${activeLog.id}.`,
+        action === "retake_requested" ? "info" : "success"
       );
       setActiveLog(null);
       await loadQueue();
@@ -72,6 +79,22 @@ export default function AgronomistPage() {
       showToast(err instanceof Error ? err.message : "Failed to submit review", "error");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleSendAdvisory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSendingAdvisory(true);
+    try {
+      const res = await sendFieldAdvisory(advisoryTitle, advisoryMsg);
+      showToast(`Advisory sent to ${res.sent_count} farmer(s).`, "success");
+      setAdvisoryOpen(false);
+      setAdvisoryTitle("");
+      setAdvisoryMsg("");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to send advisory", "error");
+    } finally {
+      setSendingAdvisory(false);
     }
   };
 
@@ -108,6 +131,14 @@ export default function AgronomistPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAdvisoryOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+            >
+              <Megaphone className="h-3.5 w-3.5" />
+              Send Advisory
+            </button>
             <Link
               href="/agronomist/map"
               className="inline-flex items-center gap-1.5 rounded-xl bg-forest-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-forest-700"
@@ -120,6 +151,7 @@ export default function AgronomistPage() {
                 { key: "pending_review", label: "Pending" },
                 { key: "verified", label: "Verified" },
                 { key: "overridden", label: "Overridden" },
+                { key: "retake_requested", label: "Retake" },
                 { key: "all", label: "All" },
               ].map((tab) => (
                 <button
@@ -241,12 +273,14 @@ export default function AgronomistPage() {
                         className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                           log.review_status === "pending_review"
                             ? "bg-amber-100 text-amber-800"
-                            : log.review_status === "overridden"
-                              ? "bg-amber-100 text-amber-900"
-                              : "bg-forest-100 text-forest-700"
+                            : log.review_status === "retake_requested"
+                              ? "bg-rose-100 text-rose-700"
+                              : log.review_status === "overridden"
+                                ? "bg-amber-100 text-amber-900"
+                                : "bg-forest-100 text-forest-700"
                         }`}
                       >
-                        {log.review_status.replace("_", " ")}
+                        {log.review_status.replaceAll("_", " ")}
                       </span>
                     </td>
 
@@ -396,6 +430,15 @@ export default function AgronomistPage() {
               <button
                 type="button"
                 disabled={submitting}
+                onClick={() => void handleReview("retake_requested")}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Request Retake
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
                 onClick={() => void handleReview("verified")}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-forest-600 px-4 py-2 text-xs font-semibold text-white hover:bg-forest-700 disabled:opacity-50"
               >
@@ -413,6 +456,71 @@ export default function AgronomistPage() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Field Advisory Broadcast Modal */}
+      {advisoryOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+          onClick={() => setAdvisoryOpen(false)}
+        >
+          <form
+            onSubmit={handleSendAdvisory}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">Send Field Advisory</h3>
+              <button
+                type="button"
+                onClick={() => setAdvisoryOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              Broadcast an alert to all active farmers&apos; notification bells.
+            </p>
+            <div className="mt-4 space-y-3">
+              <input
+                type="text"
+                required
+                minLength={2}
+                placeholder="Advisory title (e.g. Humid week — scout for Gray Leaf Spot)"
+                value={advisoryTitle}
+                onChange={(e) => setAdvisoryTitle(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-forest-600"
+              />
+              <textarea
+                rows={4}
+                required
+                minLength={3}
+                placeholder="Write clear scouting or preventive instructions..."
+                value={advisoryMsg}
+                onChange={(e) => setAdvisoryMsg(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-forest-600"
+              />
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setAdvisoryOpen(false)}
+                className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={sendingAdvisory}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+              >
+                <Megaphone className="h-3.5 w-3.5" />
+                {sendingAdvisory ? "Sending..." : "Broadcast Alert"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

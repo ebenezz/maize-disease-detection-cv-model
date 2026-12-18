@@ -26,4 +26,4 @@ DEFAULT_CLASSES = [
 
 VALID_ROLES = ("farmer", "agronomist", "super_admin")
 VALID_SEVERITIES = ("none", "low", "moderate", "high")
-VALID_REVIEW_STATUSES = ("auto_accepted", "pending_review", "verified", "overridden")
+VALID_REVIEW_STATUSES = ("auto_accepted", "pending_review", "verified", "overridden", "retake_requested")
