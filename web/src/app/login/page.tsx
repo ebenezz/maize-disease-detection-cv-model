@@ -2,7 +2,16 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, Leaf, Lock, Mail, UserPlus } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  KeyRound,
+  Leaf,
+  Loader2,
+  Lock,
+  Mail,
+  UserPlus,
+} from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
 import { forgotPasswordRequest, resetPasswordRequest } from "@/lib/api";
 import type { Role } from "@/lib/types";
@@ -20,6 +29,7 @@ export default function LoginPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("farmer@maize.local");
   const [password, setPassword] = useState("farmer123");
+  const [showPassword, setShowPassword] = useState(false);
   const [resetCode, setResetCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [demoCodeHint, setDemoCodeHint] = useState<string | null>(null);
@@ -82,182 +92,218 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-forest-50 px-4 py-10">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex items-center gap-2 text-forest-700">
-          <Leaf className="h-6 w-6 text-forest-600" />
-          <h1 className="text-xl font-bold">Maize Leaf Doctor</h1>
-        </div>
-        <p className="mt-1 text-sm text-slate-600">
-          Sign in with your Farmer, Agronomist, or Super Admin account.
-        </p>
-
-        <div className="mt-4 flex rounded-lg border border-slate-200 bg-slate-50 p-1 text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => {
-              setMode("login");
-              setError(null);
-            }}
-            className={`flex-1 rounded-md py-1.5 ${
-              mode === "login" ? "bg-white text-forest-700 shadow-sm" : "text-slate-600"
-            }`}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("register");
-              setError(null);
-            }}
-            className={`flex-1 rounded-md py-1.5 ${
-              mode === "register" ? "bg-white text-forest-700 shadow-sm" : "text-slate-600"
-            }`}
-          >
-            Register
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("forgot");
-              setResetStage("request");
-              setError(null);
-            }}
-            className={`flex-1 rounded-md py-1.5 ${
-              mode === "forgot" ? "bg-white text-forest-700 shadow-sm" : "text-slate-600"
-            }`}
-          >
-            Forgot Password
-          </button>
+    <div className="flex min-h-screen flex-col items-center justify-center bg-forest-50 px-4 py-10 sm:px-6">
+      <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-8 shadow-lg shadow-forest-800/5 sm:p-10">
+        {/* Brand Header */}
+        <div className="mb-6 flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-forest-700 text-white shadow-sm">
+            <Leaf className="h-6 w-6" />
+          </div>
+          <div>
+            <div className="text-lg font-bold tracking-tight text-slate-900">Maize Leaf Doctor</div>
+            <div className="text-xs text-slate-500">AI Crop Disease Screening &amp; Field Map</div>
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3">
-          {mode === "register" && (
-            <label className="block text-sm">
-              <span className="font-medium text-slate-700">Full Name</span>
-              <div className="mt-1 flex items-center rounded-lg border border-slate-300 px-3">
-                <UserPlus className="h-4 w-4 text-slate-400" />
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Abebe Bikila"
-                  className="w-full px-2 py-2 text-sm outline-none"
-                />
-              </div>
-            </label>
+        <div className="border-t border-slate-100 pt-6">
+          <div>
+            <h2 className="text-2xl font-bold text-slate-900">
+              {mode === "login"
+                ? "Welcome back"
+                : mode === "register"
+                  ? "Create a Farmer account"
+                  : "Reset your password"}
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-500">
+              {mode === "login"
+                ? "Sign in with your Farmer, Agronomist, or Super Admin credentials."
+                : mode === "register"
+                  ? "Register to scan maize leaves, track plots, and receive expert replies."
+                  : "Enter your account email to generate a 6-digit password reset code."}
+            </p>
+          </div>
+
+          {mode === "forgot" && (
+            <button
+              type="button"
+              onClick={() => {
+                setMode("login");
+                setResetStage("request");
+                setError(null);
+              }}
+              className="mt-4 inline-flex items-center text-xs font-semibold text-forest-700 hover:underline"
+            >
+              ← Back to Sign In
+            </button>
           )}
 
-          <label className="block text-sm">
-            <span className="font-medium text-slate-700">Email</span>
-            <div className="mt-1 flex items-center rounded-lg border border-slate-300 px-3">
-              <Mail className="h-4 w-4 text-slate-400" />
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-2 py-2 text-sm outline-none"
-              />
-            </div>
-          </label>
-
-          {mode !== "forgot" && (
-            <label className="block text-sm">
-              <span className="font-medium text-slate-700">Password</span>
-              <div className="mt-1 flex items-center rounded-lg border border-slate-300 px-3">
-                <Lock className="h-4 w-4 text-slate-400" />
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-2 py-2 text-sm outline-none"
-                />
-              </div>
-            </label>
-          )}
-
-          {mode === "forgot" && resetStage === "confirm" && (
-            <>
-              {demoCodeHint && (
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-                  Demo Reset Code: <strong className="font-mono text-sm">{demoCodeHint}</strong>
-                </div>
-              )}
-              <label className="block text-sm">
-                <span className="font-medium text-slate-700">6-Digit Reset Code</span>
-                <div className="mt-1 flex items-center rounded-lg border border-slate-300 px-3">
-                  <KeyRound className="h-4 w-4 text-slate-400" />
+          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            {mode === "register" && (
+              <label className="block text-xs font-semibold text-slate-700">
+                Full Name
+                <div className="mt-1.5 flex items-center rounded-xl border border-slate-300 bg-white px-3 focus-within:border-forest-600 focus-within:ring-2 focus-within:ring-forest-100">
+                  <UserPlus className="h-4 w-4 text-slate-400" />
                   <input
                     type="text"
                     required
-                    value={resetCode}
-                    onChange={(e) => setResetCode(e.target.value)}
-                    placeholder="123456"
-                    className="w-full px-2 py-2 text-sm outline-none"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Abebe Bikila"
+                    className="w-full px-2.5 py-2.5 text-sm font-normal text-slate-900 outline-none"
                   />
                 </div>
               </label>
-              <label className="block text-sm">
-                <span className="font-medium text-slate-700">New Password</span>
-                <div className="mt-1 flex items-center rounded-lg border border-slate-300 px-3">
+            )}
+
+            <label className="block text-xs font-semibold text-slate-700">
+              Email Address
+              <div className="mt-1.5 flex items-center rounded-xl border border-slate-300 bg-white px-3 focus-within:border-forest-600 focus-within:ring-2 focus-within:ring-forest-100">
+                <Mail className="h-4 w-4 text-slate-400" />
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full px-2.5 py-2.5 text-sm font-normal text-slate-900 outline-none"
+                />
+              </div>
+            </label>
+
+            {mode !== "forgot" && (
+              <div className="block text-xs font-semibold text-slate-700">
+                <div className="flex items-center justify-between">
+                  <span>Password</span>
+                  {mode === "login" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode("forgot");
+                        setResetStage("request");
+                        setError(null);
+                      }}
+                      className="text-xs font-semibold text-forest-700 hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+                <div className="mt-1.5 flex items-center rounded-xl border border-slate-300 bg-white px-3 focus-within:border-forest-600 focus-within:ring-2 focus-within:ring-forest-100">
                   <Lock className="h-4 w-4 text-slate-400" />
                   <input
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     required
                     minLength={6}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full px-2 py-2 text-sm outline-none"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full px-2.5 py-3 text-sm font-normal text-slate-900 outline-none"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="text-slate-400 hover:text-slate-600"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 </div>
-              </label>
-            </>
-          )}
+              </div>
+            )}
 
-          {error && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {error}
-            </div>
-          )}
+            {mode === "forgot" && resetStage === "confirm" && (
+              <>
+                {demoCodeHint && (
+                  <div className="rounded-xl border border-forest-100 bg-forest-50 px-3 py-2 text-xs text-forest-800">
+                    Demo Reset Code: <strong className="font-mono text-sm">{demoCodeHint}</strong>
+                  </div>
+                )}
+                <label className="block text-xs font-semibold text-slate-700">
+                  6-Digit Reset Code
+                  <div className="mt-1.5 flex items-center rounded-xl border border-slate-300 bg-white px-3 focus-within:border-forest-600 focus-within:ring-2 focus-within:ring-forest-100">
+                    <KeyRound className="h-4 w-4 text-slate-400" />
+                    <input
+                      type="text"
+                      required
+                      value={resetCode}
+                      onChange={(e) => setResetCode(e.target.value)}
+                      placeholder="123456"
+                      className="w-full px-2.5 py-2.5 text-sm font-normal text-slate-900 outline-none"
+                    />
+                  </div>
+                </label>
+                <label className="block text-xs font-semibold text-slate-700">
+                  New Password
+                  <div className="mt-1.5 flex items-center rounded-xl border border-slate-300 bg-white px-3 focus-within:border-forest-600 focus-within:ring-2 focus-within:ring-forest-100">
+                    <Lock className="h-4 w-4 text-slate-400" />
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="w-full px-2.5 py-2.5 text-sm font-normal text-slate-900 outline-none"
+                    />
+                  </div>
+                </label>
+              </>
+            )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-lg bg-forest-600 py-2.5 text-sm font-semibold text-white hover:bg-forest-700 disabled:opacity-60"
-          >
-            {submitting
-              ? "Please wait..."
-              : mode === "login"
-                ? "Sign In"
-                : mode === "register"
-                  ? "Create Farmer Account"
-                  : resetStage === "request"
-                    ? "Send Reset Code"
-                    : "Reset Password"}
-          </button>
-        </form>
+            {error && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                {error}
+              </div>
+            )}
 
-        <div className="mt-6 border-t border-slate-200 pt-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Quick Demo Role Login
-          </p>
-          <div className="mt-2 grid grid-cols-3 gap-2">
-            {DEMO_ACCOUNTS.map((acc) => (
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-forest-600 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-700 disabled:opacity-60"
+            >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {submitting
+                ? "Please wait..."
+                : mode === "login"
+                  ? "Sign In"
+                  : mode === "register"
+                    ? "Create Farmer Account"
+                    : resetStage === "request"
+                      ? "Send Reset Code"
+                      : "Reset Password"}
+            </button>
+          </form>
+
+          {mode !== "forgot" && (
+            <p className="mt-4 text-center text-xs text-slate-600">
+              {mode === "login" ? "Don't have an account? " : "Already have an account? "}
               <button
-                key={acc.role}
                 type="button"
-                disabled={submitting}
-                onClick={() => void handleQuickDemo(acc)}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-2 text-xs font-semibold text-slate-700 hover:border-forest-600 hover:bg-forest-100"
+                onClick={() => {
+                  setMode(mode === "login" ? "register" : "login");
+                  setError(null);
+                }}
+                className="font-semibold text-forest-700 hover:underline"
               >
-                {acc.label}
+                {mode === "login" ? "Register" : "Sign In"}
               </button>
-            ))}
+            </p>
+          )}
+
+          <div className="mt-6 border-t border-slate-200 pt-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Quick Demo Access
+            </p>
+            <div className="mt-2.5 grid grid-cols-3 gap-2">
+              {DEMO_ACCOUNTS.map((acc) => (
+                <button
+                  key={acc.role}
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handleQuickDemo(acc)}
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-xs font-semibold text-slate-700 transition hover:border-forest-600 hover:bg-forest-50 hover:text-forest-700 disabled:opacity-50"
+                >
+                  {acc.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
