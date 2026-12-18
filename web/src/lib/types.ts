@@ -99,6 +99,16 @@ export interface NotificationItem {
   created_at: string;
 }
 
+export interface SupportMessage {
+  id: number;
+  user_id: number | null;
+  user_name: string;
+  kind: "issue" | "feedback";
+  subject: string;
+  message: string;
+  created_at: string;
+}
+
 export interface ModelInfo {
   model_name: string;
   version: string;

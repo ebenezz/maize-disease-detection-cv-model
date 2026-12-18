@@ -167,6 +167,7 @@ export function AppHeader() {
         { href: "/admin/logs", label: "Field Logs & Map", icon: MapPin },
         { href: "/admin/users", label: "User Management", icon: Users },
         { href: "/admin/advice", label: "Treatment Advice", icon: BookOpen },
+        { href: "/admin/support", label: "Support & Feedback", icon: MessageSquarePlus },
         { href: "/admin/audit", label: "Audit Log", icon: ClipboardList },
       ],
     },
@@ -298,28 +299,32 @@ export function AppHeader() {
         <div className="relative border-t border-white/10 p-3">
           {userMenuOpen && (
             <div className="absolute bottom-20 left-3 right-3 z-40 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1.5 text-slate-800 shadow-xl">
-              <button
-                type="button"
-                onClick={() => {
-                  setUserMenuOpen(false);
-                  setSupportModal("issue");
-                }}
-                className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                <AlertCircle className="h-4 w-4 text-rose-600" />
-                Report Issues
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setUserMenuOpen(false);
-                  setSupportModal("feedback");
-                }}
-                className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                <MessageSquarePlus className="h-4 w-4 text-amber-600" />
-                Feedback
-              </button>
+              {user.role !== "super_admin" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      setSupportModal("issue");
+                    }}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <AlertCircle className="h-4 w-4 text-rose-600" />
+                    Report Issues
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      setSupportModal("feedback");
+                    }}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <MessageSquarePlus className="h-4 w-4 text-amber-600" />
+                    Feedback
+                  </button>
+                </>
+              )}
               <Link
                 href="/profile"
                 onClick={() => {

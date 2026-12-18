@@ -1,4 +1,15 @@
-import type { AdviceEntry, AnalyticsSummary, AuditLog, ModelInfo, NotificationItem, PredictionResult, Role, ScanLog, User } from "./types";
+import type {
+  AdviceEntry,
+  AnalyticsSummary,
+  AuditLog,
+  ModelInfo,
+  NotificationItem,
+  PredictionResult,
+  Role,
+  ScanLog,
+  SupportMessage,
+  User,
+} from "./types";
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "/api";
 
@@ -359,6 +370,10 @@ export async function submitSupportMessage(payload: {
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+export async function fetchAdminSupport(): Promise<SupportMessage[]> {
+  return apiFetch("/admin/support");
 }
 
 export async function fetchConfusionMatrixBlobUrl(): Promise<string | null> {
