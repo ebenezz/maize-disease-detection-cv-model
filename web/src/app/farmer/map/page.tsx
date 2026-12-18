@@ -63,7 +63,7 @@ export default function FarmerAnalyticalMapPage() {
   const healthPct = logs.length ? Math.round((healthyCount / logs.length) * 100) : 100;
 
   return (
-    <RoleGuard allowedRoles={["farmer", "agronomist", "super_admin"]}>
+    <RoleGuard allowedRoles={["farmer"]}>
       <div className="space-y-5">
         <section className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">

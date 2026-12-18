@@ -131,7 +131,7 @@ export default function FarmerHistoryPage() {
   const knownPlots = Array.from(new Set(combinedLogs.map((l) => l.plot_name).filter(Boolean))) as string[];
 
   return (
-    <RoleGuard allowedRoles={["farmer", "agronomist", "super_admin"]}>
+    <RoleGuard allowedRoles={["farmer"]}>
       <div className="space-y-5">
         {/* Farm Health & Expert Feedback Summary */}
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

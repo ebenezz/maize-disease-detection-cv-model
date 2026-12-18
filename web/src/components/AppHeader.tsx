@@ -144,7 +144,7 @@ export function AppHeader() {
   const allNavGroups: NavGroup[] = [
     {
       title: "Farmer",
-      roles: ["farmer", "agronomist", "super_admin"],
+      roles: ["farmer"],
       items: [
         { href: "/farmer", label: "New", icon: PlusCircle },
         { href: "/farmer/guide", label: "Guide", icon: BookOpen },
@@ -153,7 +153,7 @@ export function AppHeader() {
     },
     {
       title: "Agronomist",
-      roles: ["agronomist", "super_admin"],
+      roles: ["agronomist"],
       items: [
         { href: "/agronomist", label: "Review Queue", icon: Stethoscope },
         { href: "/agronomist/map", label: "Regional Map & Insights", icon: MapPin },
@@ -243,52 +243,54 @@ export function AppHeader() {
           </div>
         ))}
 
-        {/* History Section (ChatGPT-style recent scans) */}
-        <div>
-          <div className="flex items-center justify-between px-3 pb-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-forest-100/60">
-              History
-            </span>
-            <Link
-              href="/farmer/history"
-              onClick={() => setMobileOpen(false)}
-              className="text-[11px] font-semibold text-forest-100 hover:text-white"
-            >
-              View all
-            </Link>
-          </div>
-          <div className="space-y-1">
-            {recentHistory.length === 0 ? (
+        {/* History Section (Farmer-only recent scans) */}
+        {user?.role === "farmer" && (
+          <div>
+            <div className="flex items-center justify-between px-3 pb-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-forest-100/60">
+                History
+              </span>
               <Link
                 href="/farmer/history"
                 onClick={() => setMobileOpen(false)}
-                className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition ${
-                  pathname === "/farmer/history"
-                    ? "bg-white text-forest-800"
-                    : "text-forest-100/70 hover:bg-white/10"
-                }`}
+                className="text-[11px] font-semibold text-forest-100 hover:text-white"
               >
-                <History className="h-3.5 w-3.5" />
-                No scans yet
+                View all
               </Link>
-            ) : (
-              recentHistory.map((scan) => (
+            </div>
+            <div className="space-y-1">
+              {recentHistory.length === 0 ? (
                 <Link
-                  key={scan.id}
                   href="/farmer/history"
                   onClick={() => setMobileOpen(false)}
-                  className="flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-xs text-forest-50/90 transition hover:bg-white/10 hover:text-white"
+                  className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition ${
+                    pathname === "/farmer/history"
+                      ? "bg-white text-forest-800"
+                      : "text-forest-100/70 hover:bg-white/10"
+                  }`}
                 >
-                  <span className="truncate font-medium">
-                    {scan.plot_name ? `${scan.plot_name} · ` : ""}
-                    {scan.verified_label ?? scan.disease}
-                  </span>
-                  <span className="shrink-0 text-[10px] text-forest-100/70">{scan.confidence_pct}%</span>
+                  <History className="h-3.5 w-3.5" />
+                  No scans yet
                 </Link>
-              ))
-            )}
+              ) : (
+                recentHistory.map((scan) => (
+                  <Link
+                    key={scan.id}
+                    href="/farmer/history"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-xs text-forest-50/90 transition hover:bg-white/10 hover:text-white"
+                  >
+                    <span className="truncate font-medium">
+                      {scan.plot_name ? `${scan.plot_name} · ` : ""}
+                      {scan.verified_label ?? scan.disease}
+                    </span>
+                    <span className="shrink-0 text-[10px] text-forest-100/70">{scan.confidence_pct}%</span>
+                  </Link>
+                ))
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </nav>
 
       {/* Bottom User Menu Trigger + Popover */}
@@ -517,18 +519,32 @@ export function AppHeader() {
         </div>
       </header>
 
-      {/* Mobile Bottom Quick-Nav Bar */}
+      {/* Mobile Bottom Quick-Nav Bar (role-scoped) */}
       {user && (
         <nav
           aria-label="Mobile quick navigation"
           className="print:hidden fixed bottom-0 left-0 right-0 z-30 flex border-t border-slate-200 bg-white/95 backdrop-blur-md md:hidden"
         >
-          {[
-            { href: "/farmer", label: "New", icon: PlusCircle },
-            { href: "/farmer/guide", label: "Guide", icon: BookOpen },
-            { href: "/farmer/map", label: "Map", icon: MapPin },
-            { href: "/farmer/history", label: "History", icon: History },
-          ].map((item) => {
+          {(user.role === "farmer"
+            ? [
+                { href: "/farmer", label: "New", icon: PlusCircle },
+                { href: "/farmer/guide", label: "Guide", icon: BookOpen },
+                { href: "/farmer/map", label: "Map", icon: MapPin },
+                { href: "/farmer/history", label: "History", icon: History },
+              ]
+            : user.role === "agronomist"
+              ? [
+                  { href: "/agronomist", label: "Queue", icon: Stethoscope },
+                  { href: "/agronomist/map", label: "Map", icon: MapPin },
+                  { href: "/profile", label: "Profile", icon: Settings },
+                ]
+              : [
+                  { href: "/admin", label: "Overview", icon: BarChart3 },
+                  { href: "/admin/logs", label: "Logs", icon: MapPin },
+                  { href: "/admin/users", label: "Users", icon: Users },
+                  { href: "/admin/audit", label: "Audit", icon: ClipboardList },
+                ]
+          ).map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
             return (

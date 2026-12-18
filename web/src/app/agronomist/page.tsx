@@ -79,7 +79,7 @@ export default function AgronomistPage() {
     .sort((a, b) => (sortBy === "lowest_conf" ? a.confidence - b.confidence : b.id - a.id));
 
   return (
-    <RoleGuard allowedRoles={["agronomist", "super_admin"]}>
+    <RoleGuard allowedRoles={["agronomist"]}>
       <div className="space-y-5">
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">

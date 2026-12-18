@@ -41,7 +41,7 @@ export default function AgronomistRegionalMapPage() {
   const misclassifications = analytics?.misclassifications ?? [];
 
   return (
-    <RoleGuard allowedRoles={["agronomist", "super_admin"]}>
+    <RoleGuard allowedRoles={["agronomist"]}>
       <div className="space-y-5">
         {/* KPI Cards */}
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

@@ -276,7 +276,7 @@ export default function FarmerPage() {
     : null;
 
   return (
-    <RoleGuard allowedRoles={["farmer", "agronomist", "super_admin"]}>
+    <RoleGuard allowedRoles={["farmer"]}>
       <div className="grid gap-5 pb-20 md:pb-6">
         {/* 1. Capture Section */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
