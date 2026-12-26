@@ -17,6 +17,8 @@ import {
   Trash2,
   Upload,
   Video,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -33,6 +35,7 @@ import {
 } from "@/lib/api";
 import { DISEASE_TRANSLATIONS } from "@/lib/i18n";
 import { enqueueOfflineLog, listOfflineLogs } from "@/lib/offlineQueue";
+import { buildDiagnosisSpeechScript, speakText, stopSpeaking } from "@/lib/speech";
 import type { AdviceEntry, OfflinePendingLog, PredictionResult, ScanLog } from "@/lib/types";
 
 const DEFAULT_COORDS = { lat: 9.03, lng: 38.74 };
@@ -88,6 +91,8 @@ export default function FarmerPage() {
 
   const [webcamActive, setWebcamActive] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const previewImgRef = useRef<HTMLImageElement | null>(null);
@@ -103,6 +108,13 @@ export default function FarmerPage() {
     } catch {
       // Offline or transient error
     }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setAutoSpeak(localStorage.getItem("maize_auto_speak") === "true");
+    }
+    return () => stopSpeaking();
   }, []);
 
   useEffect(() => {
@@ -189,8 +201,43 @@ export default function FarmerPage() {
     );
   };
 
+  const speakDiagnosis = useCallback(
+    (result: PredictionResult, advice: AdviceEntry | null) => {
+      const localized = advice
+        ? {
+            ...advice,
+            display_name:
+              DISEASE_TRANSLATIONS[lang]?.[result.label]?.display_name ?? advice.display_name,
+            summary: DISEASE_TRANSLATIONS[lang]?.[result.label]?.summary ?? advice.summary,
+          }
+        : null;
+      const script = buildDiagnosisSpeechScript(result, localized, t("uncertainWarning"));
+      speakText(script, lang, {
+        onStart: () => setIsSpeaking(true),
+        onEnd: () => setIsSpeaking(false),
+        onError: (msg) => {
+          setIsSpeaking(false);
+          showToast(msg, "error");
+        },
+      });
+    },
+    [lang, showToast, t]
+  );
+
+  const toggleAutoSpeak = () => {
+    setAutoSpeak((prev) => {
+      const next = !prev;
+      if (typeof window !== "undefined") {
+        localStorage.setItem("maize_auto_speak", String(next));
+      }
+      return next;
+    });
+  };
+
   const handleAnalyze = async () => {
     if (!selectedBlob) return;
+    stopSpeaking();
+    setIsSpeaking(false);
     setAnalyzing(true);
     setErrorMsg(null);
     setGpsStatus("");
@@ -198,7 +245,7 @@ export default function FarmerPage() {
       if (!navigator.onLine) {
         const label = demoChoice !== "auto" && demoChoice !== "low_conf" ? demoChoice : "Common Rust";
         const confidence = demoChoice === "low_conf" ? 0.48 : 0.76;
-        setPrediction({
+        const offlineResult: PredictionResult = {
           label,
           confidence,
           confidence_pct: Math.round(confidence * 1000) / 10,
@@ -206,11 +253,14 @@ export default function FarmerPage() {
           probabilities: { [label]: confidence },
           model_mode: "offline_fallback",
           advice: adviceMap[label] ?? null,
-        });
+        };
+        setPrediction(offlineResult);
+        if (autoSpeak) speakDiagnosis(offlineResult, offlineResult.advice);
         return;
       }
       const res = await predictLeafImage(selectedBlob, demoChoice);
       setPrediction(res);
+      if (autoSpeak) speakDiagnosis(res, res.advice);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Prediction failed");
     } finally {
@@ -504,7 +554,42 @@ export default function FarmerPage() {
               <section className="glass-card rounded-3xl p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-base font-bold text-slate-900">{t("diagnosisTitle")}</h2>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isSpeaking) {
+                          stopSpeaking();
+                          setIsSpeaking(false);
+                        } else {
+                          speakDiagnosis(prediction, prediction.advice);
+                        }
+                      }}
+                      className={`print:hidden inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                        isSpeaking
+                          ? "bg-forest-600 text-white shadow-sm ring-2 ring-forest-500/30"
+                          : "border border-slate-200 bg-white text-slate-700 hover:bg-forest-50 hover:text-forest-700"
+                      }`}
+                    >
+                      {isSpeaking ? (
+                        <VolumeX className="h-3.5 w-3.5 animate-pulse" />
+                      ) : (
+                        <Volume2 className="h-3.5 w-3.5 text-forest-600" />
+                      )}
+                      {isSpeaking ? t("stopReading") : t("readAloud")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={toggleAutoSpeak}
+                      aria-pressed={autoSpeak}
+                      className={`print:hidden inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                        autoSpeak
+                          ? "border-forest-600 bg-forest-50 text-forest-700"
+                          : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"
+                      }`}
+                    >
+                      {t("autoSpeak")}: {autoSpeak ? "ON" : "OFF"}
+                    </button>
                     <button
                       type="button"
                       onClick={() => window.print()}

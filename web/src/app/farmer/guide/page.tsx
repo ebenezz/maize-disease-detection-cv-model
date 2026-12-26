@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BookOpen, Camera, Search } from "lucide-react";
+import { BookOpen, Camera, Search, Volume2, VolumeX } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
 import { RoleGuard } from "@/components/RoleGuard";
 import { fetchAdviceMap } from "@/lib/api";
 import { DISEASE_TRANSLATIONS } from "@/lib/i18n";
+import { buildGuideSpeechScript, speakText, stopSpeaking } from "@/lib/speech";
 import type { AdviceEntry } from "@/lib/types";
 
 export default function FarmerDiseaseGuidePage() {
@@ -14,6 +15,11 @@ export default function FarmerDiseaseGuidePage() {
   const [adviceMap, setAdviceMap] = useState<Record<string, AdviceEntry>>({});
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const [speakingKey, setSpeakingKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => stopSpeaking();
+  }, []);
 
   useEffect(() => {
     void fetchAdviceMap()
@@ -83,21 +89,60 @@ export default function FarmerDiseaseGuidePage() {
               return (
                 <article key={key} className="glass-card flex flex-col justify-between rounded-3xl p-6">
                   <div>
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-lg font-bold text-forest-700">
                         {localized?.display_name ?? entry.display_name}
                       </h3>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${
-                          entry.severity === "high"
-                            ? "bg-rose-100 text-rose-700"
-                            : entry.severity === "moderate"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-forest-100 text-forest-700"
-                        }`}
-                      >
-                        {entry.severity}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (speakingKey === key) {
+                              stopSpeaking();
+                              setSpeakingKey(null);
+                              return;
+                            }
+                            const script = buildGuideSpeechScript(
+                              localized?.display_name ?? entry.display_name,
+                              entry.severity,
+                              localized?.summary ?? entry.summary,
+                              entry.symptoms,
+                              entry.treatment
+                            );
+                            speakText(script, lang, {
+                              onStart: () => setSpeakingKey(key),
+                              onEnd: () => setSpeakingKey((curr) => (curr === key ? null : curr)),
+                              onError: (msg) => {
+                                setSpeakingKey(null);
+                                showToast(msg, "error");
+                              },
+                            });
+                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                            speakingKey === key
+                              ? "bg-forest-600 text-white shadow-sm"
+                              : "border border-slate-200 bg-white text-slate-700 hover:bg-forest-50 hover:text-forest-700"
+                          }`}
+                        >
+                          {speakingKey === key ? (
+                            <VolumeX className="h-3.5 w-3.5 animate-pulse" />
+                          ) : (
+                            <Volume2 className="h-3.5 w-3.5 text-forest-600" />
+                          )}
+                          {speakingKey === key ? t("stopReading") : t("readAloud")}
+                        </button>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${
+                            entry.severity === "high"
+                              ? "bg-rose-100 text-rose-700"
+                              : entry.severity === "moderate"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-forest-100 text-forest-700"
+                          }`}
+                        >
+                          {entry.severity}
+                        </span>
+                      </div>
                     </div>
 
                     <p className="mt-2 text-sm text-slate-600">{localized?.summary ?? entry.summary}</p>
