@@ -33,6 +33,7 @@ export default function AdminUsersPage() {
   const [resetting, setResetting] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
+  const [toggleTarget, setToggleTarget] = useState<User | null>(null);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -92,6 +93,7 @@ export default function AdminUsersPage() {
       const nextActive = !(target.is_active ?? true);
       await updateAdminUser(target.id, { is_active: nextActive });
       showToast(nextActive ? `Activated ${target.name}.` : `Deactivated ${target.name}.`, "info");
+      setToggleTarget(null);
       await loadUsers();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Failed to update user status", "error");
@@ -235,7 +237,7 @@ export default function AdminUsersPage() {
             <button
               type="button"
               disabled={isSelf}
-              onClick={() => void handleToggleActive(u)}
+              onClick={() => setToggleTarget(u)}
               className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
             >
               {active ? "Disable" : "Enable"}
@@ -496,6 +498,23 @@ export default function AdminUsersPage() {
         danger
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => void handleConfirmDelete()}
+      />
+      <ConfirmDialog
+        open={Boolean(toggleTarget)}
+        title={(toggleTarget?.is_active ?? true) ? "Disable Account?" : "Enable Account?"}
+        message={
+          toggleTarget
+            ? (toggleTarget.is_active ?? true)
+              ? `Disable ${toggleTarget.name} (${toggleTarget.email})? They will not be able to sign in until re-enabled.`
+              : `Re-enable ${toggleTarget.name} (${toggleTarget.email}) so they can sign in again?`
+            : ""
+        }
+        confirmLabel={(toggleTarget?.is_active ?? true) ? "Disable User" : "Enable User"}
+        danger={toggleTarget?.is_active ?? true}
+        onCancel={() => setToggleTarget(null)}
+        onConfirm={() => {
+          if (toggleTarget) void handleToggleActive(toggleTarget);
+        }}
       />
     </RoleGuard>
   );
