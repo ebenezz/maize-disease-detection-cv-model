@@ -142,7 +142,7 @@ export default function AdminUsersPage() {
             return (
               <div
                 key={stat.label}
-                className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                className="glass-card flex items-center justify-between rounded-3xl p-4"
               >
                 <div>
                   <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -159,7 +159,7 @@ export default function AdminUsersPage() {
         </section>
 
         {/* Full-Width User Directory Table */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <section className="glass-card rounded-3xl p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-slate-900">User Directory</h2>

@@ -116,7 +116,7 @@ export default function AgronomistPage() {
 
   return (
     <RoleGuard allowedRoles={["agronomist"]}>
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="glass-card rounded-3xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest-100 text-forest-700">

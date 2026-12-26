@@ -175,7 +175,80 @@ export function AppHeader() {
 
   const navGroups = allNavGroups.filter((group) => user && group.roles.includes(user.role));
 
-  const sidebarContent = (
+  const isAdminRail = user?.role === "super_admin";
+
+  const sidebarContent = isAdminRail ? (
+    <div className="flex h-full flex-col items-center justify-between bg-forest-900 py-5 text-white">
+      {/* Top Brand Icon */}
+      <Link
+        href="/admin"
+        title="Maize Leaf Doctor Admin"
+        className="flex h-11 w-11 items-center justify-center rounded-2xl bg-forest-600/30 text-forest-500 ring-1 ring-forest-500/40"
+      >
+        <Leaf className="h-6 w-6" />
+      </Link>
+
+      {/* Center Icon Navigation */}
+      <nav className="flex flex-1 flex-col items-center justify-center gap-3">
+        {navGroups
+          .flatMap((g) => g.items)
+          .map((item) => {
+            const Icon = item.icon;
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                title={item.label}
+                aria-label={item.label}
+                onClick={() => setMobileOpen(false)}
+                className={`flex h-11 w-11 items-center justify-center rounded-2xl transition ${
+                  active
+                    ? "bg-white/15 text-white shadow-sm ring-1 ring-white/20"
+                    : "text-slate-400 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+              </Link>
+            );
+          })}
+      </nav>
+
+      {/* Bottom Settings, Sign Out & Avatar */}
+      {user && (
+        <div className="flex flex-col items-center gap-3">
+          <Link
+            href="/profile"
+            title="Profile & Settings"
+            aria-label="Profile & Settings"
+            className={`flex h-10 w-10 items-center justify-center rounded-xl transition ${
+              pathname === "/profile"
+                ? "bg-white/15 text-white"
+                : "text-slate-400 hover:bg-white/10 hover:text-white"
+            }`}
+          >
+            <Settings className="h-5 w-5" />
+          </Link>
+          <button
+            type="button"
+            onClick={handleLogout}
+            title={t("signOut")}
+            aria-label={t("signOut")}
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition hover:bg-rose-500/20 hover:text-rose-300"
+          >
+            <LogOut className="h-5 w-5" />
+          </button>
+          <Link
+            href="/profile"
+            title={`${user.name} (${user.role.replace("_", " ")})`}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-forest-600 text-xs font-bold uppercase text-white ring-2 ring-white/20"
+          >
+            {user.name.slice(0, 2)}
+          </Link>
+        </div>
+      )}
+    </div>
+  ) : (
     <div className="flex h-full flex-col bg-forest-800 text-white">
       {/* Brand */}
       <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
@@ -380,9 +453,13 @@ export function AppHeader() {
 
   return (
     <>
-      {/* Desktop Fixed Sidebar (collapsible via hamburger) */}
+      {/* Desktop Fixed Sidebar (slim w-20 rail for Super Admin, w-64 for Farmer/Agronomist) */}
       {sidebarOpen && (
-        <aside className="print:hidden hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:block md:w-64">
+        <aside
+          className={`print:hidden hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:block ${
+            isAdminRail ? "md:w-20" : "md:w-64"
+          }`}
+        >
           {sidebarContent}
         </aside>
       )}
@@ -390,19 +467,19 @@ export function AppHeader() {
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="print:hidden fixed inset-0 z-50 flex md:hidden">
-          <div className="w-64 shadow-2xl">{sidebarContent}</div>
+          <div className={`${isAdminRail ? "w-20" : "w-64"} shadow-2xl`}>{sidebarContent}</div>
           <div className="flex-1 bg-slate-950/60" onClick={() => setMobileOpen(false)} />
         </div>
       )}
 
-      {/* Top Bar (Full Width) */}
+      {/* Top Bar (Frosted Glass, Full Width) */}
       <header
-        className={`print:hidden sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-md transition-all ${
-          sidebarOpen ? "md:pl-64" : "md:pl-0"
+        className={`print:hidden sticky top-0 z-20 border-b border-slate-200/60 bg-white/75 backdrop-blur-xl transition-all ${
+          sidebarOpen ? (isAdminRail ? "md:pl-20" : "md:pl-64") : "md:pl-0"
         }`}
       >
         <div className="flex w-full items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => {
@@ -412,7 +489,7 @@ export function AppHeader() {
                   toggleSidebar();
                 }
               }}
-              className={`rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-100 ${
+              className={`rounded-xl border border-slate-200/80 bg-white p-1.5 text-slate-700 shadow-xs hover:bg-slate-50 ${
                 sidebarOpen ? "md:hidden" : "inline-flex"
               }`}
               aria-label="Open sidebar"
@@ -421,8 +498,10 @@ export function AppHeader() {
               {sidebarOpen ? <Menu className="h-5 w-5" /> : <PanelLeftOpen className="h-5 w-5" />}
             </button>
             <div>
-              <h1 className="text-base font-bold text-slate-900">{pageTitle}</h1>
-              <p className="hidden text-xs text-slate-500 sm:block">{t("appSubtitle")}</p>
+              <h1 className="text-base font-bold tracking-tight text-slate-900">{pageTitle}</h1>
+              <p className="hidden text-xs text-slate-500 sm:block">
+                {user ? `Hello, ${user.name.split(" ")[0]} · ${t("appSubtitle")}` : t("appSubtitle")}
+              </p>
             </div>
           </div>
 
@@ -524,11 +603,11 @@ export function AppHeader() {
         </div>
       </header>
 
-      {/* Mobile Bottom Quick-Nav Bar (role-scoped) */}
+      {/* Mobile Floating Pill Dock (role-scoped) */}
       {user && (
         <nav
           aria-label="Mobile quick navigation"
-          className="print:hidden fixed bottom-0 left-0 right-0 z-30 flex border-t border-slate-200 bg-white/95 backdrop-blur-md md:hidden"
+          className="print:hidden fixed bottom-3 left-3 right-3 z-30 flex rounded-2xl border border-white/80 bg-white/90 p-1 shadow-lg shadow-forest-800/10 backdrop-blur-xl md:hidden"
         >
           {(user.role === "farmer"
             ? [

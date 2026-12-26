@@ -24,7 +24,7 @@ export function RoleGuard({
 
   if (authLoading || !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-forest-50 text-sm text-slate-600">
+      <div className="flex min-h-screen items-center justify-center text-sm text-slate-600">
         Loading workspace...
       </div>
     );
@@ -32,10 +32,10 @@ export function RoleGuard({
 
   if (!allowedRoles.includes(user.role)) {
     return (
-      <div className="min-h-screen bg-forest-50">
+      <div className="min-h-screen">
         <AppHeader />
         <main className="mx-auto max-w-xl px-4 py-10 md:pl-72">
-          <div className="rounded-xl border border-rose-200 bg-white p-6 text-center shadow-sm">
+          <div className="glass-card rounded-3xl border border-rose-200 p-6 text-center">
             <h2 className="text-lg font-bold text-rose-700">Access Restricted</h2>
             <p className="mt-2 text-sm text-slate-600">
               Your account role (<strong>{user.role.replace("_", " ")}</strong>) does not have permission to open this screen.
@@ -46,11 +46,13 @@ export function RoleGuard({
     );
   }
 
+  const isAdminRail = user.role === "super_admin";
+
   return (
-    <div className="min-h-screen bg-forest-50">
+    <div className="min-h-screen">
       <AppHeader />
-      <div className={`transition-all ${sidebarOpen ? "md:pl-64" : "md:pl-0"}`}>
-        <main className="w-full px-4 pb-20 pt-5 sm:px-6 lg:px-8 md:pb-6">{children}</main>
+      <div className={`transition-all ${sidebarOpen ? (isAdminRail ? "md:pl-20" : "md:pl-64") : "md:pl-0"}`}>
+        <main className="w-full px-4 pb-24 pt-5 sm:px-6 lg:px-8 md:pb-8">{children}</main>
       </div>
     </div>
   );

@@ -20,7 +20,7 @@ export function AnalyticsCharts({ analytics }: { analytics: AnalyticsSummary | n
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       {/* Disease Distribution */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="glass-card rounded-3xl p-5">
         <div className="mb-3 flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-slate-900">Disease Distribution</h3>
@@ -63,7 +63,7 @@ export function AnalyticsCharts({ analytics }: { analytics: AnalyticsSummary | n
       </div>
 
       {/* Scans Over Time */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="glass-card rounded-3xl p-5">
         <div className="mb-3 flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-slate-900">Recent Scan Activity</h3>

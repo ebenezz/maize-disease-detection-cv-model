@@ -2,7 +2,22 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Camera, CheckCircle2, Loader2, MapPin, Printer, Upload, Video, AlertTriangle, Trash2 } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  Camera,
+  CheckCircle2,
+  Cpu,
+  Leaf,
+  Loader2,
+  MapPin,
+  Printer,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+  Upload,
+  Video,
+} from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
 import { FieldMap } from "@/components/FieldMap";
 import { ImageLightbox } from "@/components/ImageLightbox";
@@ -109,8 +124,7 @@ export default function FarmerPage() {
     setPrediction(null);
     setErrorMsg(null);
     setGpsStatus("");
-    const url = URL.createObjectURL(file);
-    setPreviewUrl(url);
+    setPreviewUrl(URL.createObjectURL(file));
   };
 
   const startWebcam = async () => {
@@ -125,13 +139,13 @@ export default function FarmerPage() {
       });
       streamRef.current = stream;
       setWebcamActive(true);
-      setTimeout(() => {
+      requestAnimationFrame(() => {
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
         }
-      }, 50);
+      });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Could not access camera");
+      setErrorMsg(`Could not access camera: ${err instanceof Error ? err.message : "Permission denied"}`);
     }
   };
 
@@ -148,9 +162,9 @@ export default function FarmerPage() {
       (blob) => {
         if (!blob) return;
         setSelectedBlob(blob);
-        setPreviewUrl(URL.createObjectURL(blob));
         setPrediction(null);
-        setGpsStatus("");
+        setErrorMsg(null);
+        setPreviewUrl(URL.createObjectURL(blob));
         stopWebcam();
       },
       "image/jpeg",
@@ -165,7 +179,6 @@ export default function FarmerPage() {
     setGpsStatus("");
     try {
       if (!navigator.onLine) {
-        // Offline local fallback prediction
         const label = demoChoice !== "auto" && demoChoice !== "low_conf" ? demoChoice : "Common Rust";
         const confidence = demoChoice === "low_conf" ? 0.48 : 0.76;
         setPrediction({
@@ -238,6 +251,7 @@ export default function FarmerPage() {
 
   const handleDeleteLog = async (logId: number) => {
     await deleteScanLog(logId);
+    showToast("Scan removed.", "info");
     await loadLogs();
   };
 
@@ -277,371 +291,487 @@ export default function FarmerPage() {
 
   return (
     <RoleGuard allowedRoles={["farmer"]}>
-      <div className="grid gap-5 pb-20 md:pb-6">
-        {/* 1. Capture Section */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-base font-bold text-slate-900">{t("captureTitle")}</h2>
-          <p className="mt-1 text-sm text-slate-600">{t("captureHint")}</p>
-
-          {/* Pre-Scan Photo Quality Checklist */}
-          <div className="mt-3 grid gap-2 rounded-xl border border-forest-100 bg-forest-50 p-3 text-xs text-forest-800 sm:grid-cols-3">
-            <div className="flex items-center gap-1.5 font-medium">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-forest-600" />
-              1 leaf filling most of frame
-            </div>
-            <div className="flex items-center gap-1.5 font-medium">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-forest-600" />
-              Even daylight, avoid shadows
-            </div>
-            <div className="flex items-center gap-1.5 font-medium">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-forest-600" />
-              Hold camera 15–20 cm away
-            </div>
-          </div>
-
-          <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
-            <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-forest-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-700 sm:w-auto">
-              <Camera className="h-4 w-4" />
-              {t("takePhoto")}
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-            </label>
-
-            <button
-              type="button"
-              onClick={() => void startWebcam()}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-forest-100 px-4 py-2.5 text-sm font-semibold text-forest-700 hover:bg-forest-100/80 sm:w-auto"
-            >
-              <Video className="h-4 w-4" />
-              {t("useWebcam")}
-            </button>
-          </div>
-
-          {webcamActive && (
-            <div className="mt-4 space-y-2">
-              <div className="relative overflow-hidden rounded-xl bg-black">
-                <video ref={videoRef} autoPlay playsInline muted className="max-h-80 w-full object-cover" />
-                <div className="pointer-events-none absolute inset-4 rounded-xl border-2 border-dashed border-emerald-300/80" />
-                <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-slate-950/75 px-3 py-1 text-xs font-medium text-emerald-100">
-                  Center the maize leaf inside the frame
+      <div className="space-y-6">
+        {/* Top Bento Workspace */}
+        <div className="grid gap-6 xl:grid-cols-12">
+          {/* Left: Botanical Leaf Scanner Stage */}
+          <section className="glass-card flex flex-col justify-between rounded-3xl p-6 xl:col-span-6">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-xl font-bold tracking-tight text-slate-900">Maize Leaf Scanner</h2>
+                  <p className="text-xs text-slate-500">{t("captureHint")}</p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-forest-100 px-3 py-1 text-xs font-semibold text-forest-700">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {analyzing ? "Scanning..." : modelInfo?.model_mode === "tflite" ? "TFLite Live" : "Ready"}
                 </span>
               </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={captureWebcamFrame}
-                  className="rounded-lg bg-forest-600 px-4 py-2 text-sm font-semibold text-white"
-                >
-                  {t("captureFrame")}
-                </button>
-                <button
-                  type="button"
-                  onClick={stopWebcam}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700"
-                >
-                  {t("closeCamera")}
-                </button>
-              </div>
-            </div>
-          )}
 
-          <div className="mt-4 flex min-h-[180px] items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-200 bg-slate-50">
-            {previewUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                ref={previewImgRef}
-                src={previewUrl}
-                alt="Maize leaf preview"
-                className="max-h-72 object-contain"
-              />
-            ) : (
-              <div className="flex flex-col items-center gap-1 text-slate-400">
-                <Upload className="h-6 w-6" />
-                <span className="text-sm">{t("noPhoto")}</span>
-              </div>
-            )}
-          </div>
+              {/* Scanner Viewport */}
+              <div className="relative mt-5 flex min-h-[280px] items-center justify-center overflow-hidden rounded-3xl border border-forest-100 bg-gradient-to-br from-forest-50 via-white to-forest-100/70 p-4">
+                {/* Corner Reticle Brackets */}
+                <span className="pointer-events-none absolute left-4 top-4 h-6 w-6 rounded-tl-xl border-l-2 border-t-2 border-forest-600/50" />
+                <span className="pointer-events-none absolute right-4 top-4 h-6 w-6 rounded-tr-xl border-r-2 border-t-2 border-forest-600/50" />
+                <span className="pointer-events-none absolute bottom-4 left-4 h-6 w-6 rounded-bl-xl border-b-2 border-l-2 border-forest-600/50" />
+                <span className="pointer-events-none absolute bottom-4 right-4 h-6 w-6 rounded-br-xl border-b-2 border-r-2 border-forest-600/50" />
 
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-            <button
-              type="button"
-              disabled={!selectedBlob || analyzing}
-              onClick={() => void handleAnalyze()}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-amber-700 disabled:opacity-50 sm:w-auto"
-            >
-              {analyzing && <Loader2 className="h-4 w-4 animate-spin" />}
-              {analyzing ? t("analyzing") : t("analyzeLeaf")}
-            </button>
-
-            {(!modelInfo || modelInfo.model_mode !== "tflite") && (
-              <select
-                aria-label="Prediction override"
-                value={demoChoice}
-                onChange={(e) => setDemoChoice(e.target.value)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
-              >
-                <option value="auto">Auto (Visual Heuristic / TFLite)</option>
-                <option value="Healthy">Demo: Healthy</option>
-                <option value="Common Rust">Demo: Common Rust</option>
-                <option value="Gray Leaf Spot">Demo: Gray Leaf Spot</option>
-                <option value="Northern Leaf Blight">Demo: Northern Leaf Blight</option>
-                <option value="low_conf">Demo: Low Confidence (&lt; 65%)</option>
-              </select>
-            )}
-          </div>
-
-          {errorMsg && (
-            <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {errorMsg}
-            </p>
-          )}
-        </section>
-
-        {/* 2. Diagnosis & Treatment */}
-        {prediction && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-slate-900">{t("diagnosisTitle")}</h2>
-              <span
-                className={`rounded-full px-3 py-1 text-xs font-bold uppercase ${
-                  prediction.is_uncertain
-                    ? "bg-amber-100 text-amber-800"
-                    : localizedAdvice?.severity === "high"
-                    ? "bg-rose-100 text-rose-700"
-                    : localizedAdvice?.severity === "moderate"
-                    ? "bg-amber-100 text-amber-800"
-                    : "bg-emerald-100 text-emerald-800"
-                }`}
-              >
-                {prediction.is_uncertain
-                  ? "Pending Review / Retake"
-                  : `Severity: ${localizedAdvice?.severity ?? "moderate"}`}
-              </span>
-            </div>
-
-            <div className="mt-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div className="text-2xl font-bold text-forest-700">
-                  {prediction.is_uncertain
-                    ? t("uncertainTitle")
-                    : localizedAdvice?.display_name ?? prediction.label}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="print:hidden inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                  Print
-                </button>
-              </div>
-              <div className="text-sm font-semibold text-slate-600">
-                Confidence: {prediction.confidence_pct}% ({prediction.model_mode})
-              </div>
-
-              {prediction.probabilities && Object.keys(prediction.probabilities).length > 0 && (
-                <div className="mt-3 space-y-1.5 rounded-xl border border-slate-100 bg-slate-50/80 p-3">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Class Confidence Breakdown
+                {webcamActive ? (
+                  <div className="relative w-full space-y-3">
+                    <video
+                      ref={videoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      className="max-h-72 w-full rounded-2xl bg-black object-cover"
+                    />
+                    <div className="flex justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={captureWebcamFrame}
+                        className="rounded-full bg-forest-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-forest-700"
+                      >
+                        {t("captureFrame")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={stopWebcam}
+                        className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700"
+                      >
+                        {t("closeCamera")}
+                      </button>
+                    </div>
                   </div>
-                  {Object.entries(prediction.probabilities)
-                    .sort((a, b) => b[1] - a[1])
-                    .map(([cls, prob]) => {
-                      const pct = Math.round(prob * 1000) / 10;
-                      const isTop = cls === prediction.label;
-                      return (
-                        <div key={cls} className="space-y-0.5">
-                          <div className="flex justify-between text-xs font-medium">
-                            <span className={isTop ? "font-bold text-forest-700" : "text-slate-600"}>{cls}</span>
-                            <span className="font-semibold text-slate-800">{pct}%</span>
-                          </div>
-                          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
-                            <div
-                              className={`h-full rounded-full transition-all duration-500 ${
-                                isTop ? "bg-forest-600" : "bg-slate-400"
-                              }`}
-                              style={{ width: `${Math.max(2, pct)}%` }}
-                            />
-                          </div>
+                ) : previewUrl ? (
+                  <div className="relative flex w-full items-center justify-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      ref={previewImgRef}
+                      src={previewUrl}
+                      alt="Maize leaf preview"
+                      className="max-h-72 rounded-2xl object-contain shadow-md"
+                    />
+                    {analyzing && (
+                      <div className="animate-scan-line pointer-events-none absolute left-4 right-4 h-0.5 bg-gradient-to-r from-transparent via-forest-500 to-transparent shadow-[0_0_12px_#40916c]" />
+                    )}
+                    {prediction && !analyzing && (
+                      <div className="absolute bottom-2 right-2 rounded-2xl border border-white/80 bg-white/90 px-3.5 py-2 shadow-md backdrop-blur-md">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Confidence
                         </div>
-                      );
-                    })}
-                </div>
-              )}
-            </div>
-
-            {prediction.is_uncertain && (
-              <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                <span>{t("uncertainWarning")}</span>
+                        <div className="text-base font-bold text-forest-700">
+                          {prediction.confidence_pct}%
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center gap-2 text-center text-slate-400">
+                    <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white shadow-sm">
+                      <Upload className="h-6 w-6 text-forest-600" />
+                    </div>
+                    <span className="text-sm font-medium text-slate-600">{t("noPhoto")}</span>
+                    <span className="text-xs text-slate-400">Take a clear photo or upload from gallery</span>
+                  </div>
+                )}
               </div>
-            )}
 
-            {localizedAdvice && (
-              <>
-                <p className="mt-3 text-sm text-slate-700">{localizedAdvice.summary}</p>
-                <div className="mt-4 grid gap-4 md:grid-cols-2">
-                  <div className="rounded-xl bg-slate-50 p-3">
-                    <h3 className="text-sm font-bold text-slate-800">{t("symptoms")}</h3>
-                    <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
-                      {localizedAdvice.symptoms.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 p-3">
-                    <h3 className="text-sm font-bold text-slate-800">{t("treatment")}</h3>
-                    <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
-                      {localizedAdvice.treatment.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </>
-            )}
-
-            <div className="mt-4 space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="font-semibold text-slate-600">Plot / Field:</span>
-                {["North Plot", "South Plot", "Plot A", "Riverbed"].map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setPlotName(preset)}
-                    className={`rounded-full px-2.5 py-0.5 font-semibold transition ${
-                      plotName === preset
-                        ? "bg-forest-600 text-white"
-                        : "border border-slate-300 bg-white text-slate-600 hover:bg-forest-50"
-                    }`}
+              {/* Photo Quality Pills */}
+              <div className="mt-4 flex flex-wrap gap-2 text-[11px] font-medium text-forest-800">
+                {[
+                  "1 leaf filling frame",
+                  "Even daylight, no shadows",
+                  "Hold 15–20 cm away",
+                ].map((tip) => (
+                  <span
+                    key={tip}
+                    className="inline-flex items-center gap-1 rounded-full bg-forest-50 px-3 py-1"
                   >
-                    {preset}
-                  </button>
+                    <CheckCircle2 className="h-3 w-3 text-forest-600" />
+                    {tip}
+                  </span>
                 ))}
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <input
-                  type="text"
-                  value={plotName}
-                  onChange={(e) => setPlotName(e.target.value)}
-                  placeholder="Plot name (e.g. North Plot)"
-                  className="sm:w-48 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-forest-600"
-                />
-                <input
-                  type="text"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder={t("fieldNotesPlaceholder")}
-                  className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-forest-600"
-                />
+            </div>
+
+            {/* Pill Action Bar */}
+            <div className="mt-5 space-y-3 border-t border-slate-100 pt-4">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+                <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-forest-700 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-forest-800 sm:w-auto">
+                  <Camera className="h-4 w-4" />
+                  {t("takePhoto")}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
+                </label>
+
                 <button
                   type="button"
-                  onClick={() => void handleLogDetection()}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-forest-600 px-4 py-2 text-sm font-semibold text-white hover:bg-forest-700"
+                  onClick={() => void startWebcam()}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 sm:w-auto"
                 >
-                  <MapPin className="h-4 w-4" />
-                  {t("logGps")}
+                  <Video className="h-4 w-4 text-forest-600" />
+                  {t("useWebcam")}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!selectedBlob || analyzing}
+                  onClick={() => void handleAnalyze()}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-600 px-6 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-amber-700 disabled:opacity-50 sm:ml-auto sm:w-auto"
+                >
+                  {analyzing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                  {analyzing ? t("analyzing") : t("analyzeLeaf")}
                 </button>
               </div>
-            </div>
-            {gpsStatus && (
-              <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-forest-700">
-                <CheckCircle2 className="h-4 w-4" />
-                {gpsStatus}
-              </p>
-            )}
-          </section>
-        )}
 
-        {/* 3. Field Detection Map */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900">{t("mapTitle")}</h2>
-            <div className="flex items-center gap-3">
-              <span className="text-xs font-medium text-slate-500">
-                {isOnline ? `${logs.length} synced` : "Offline mode"} · {offlineLogs.length} queued
-              </span>
-              <Link href="/farmer/history" className="text-xs font-semibold text-forest-700 hover:underline">
-                Full History →
-              </Link>
-            </div>
-          </div>
-
-          <FieldMap logs={combinedMapLogs} />
-
-          <ul className="mt-4 space-y-2">
-            {combinedMapLogs.length === 0 ? (
-              <li className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">
-                {t("noLogs")}
-              </li>
-            ) : (
-              combinedMapLogs.map((entry) => (
-                <li
-                  key={entry.client_id ?? entry.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm"
+              {(!modelInfo || modelInfo.model_mode !== "tflite") && (
+                <select
+                  aria-label="Prediction override"
+                  value={demoChoice}
+                  onChange={(e) => setDemoChoice(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700"
                 >
-                  <div className="flex items-center gap-3">
-                    {entry.image_data_url && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={entry.image_data_url}
-                        alt={entry.disease}
-                        onClick={() =>
-                          setLightbox({
-                            src: entry.image_data_url!,
-                            caption: `${entry.verified_label ?? entry.disease} (${entry.confidence_pct}%)`,
-                          })
-                        }
-                        className="h-12 w-12 cursor-pointer rounded-lg border border-slate-200 object-cover hover:opacity-90"
-                      />
-                    )}
-                    <div>
-                      <span className="font-semibold text-slate-800">
-                        {entry.verified_label ?? entry.disease}
-                      </span>{" "}
-                      <span className="text-slate-600">({entry.confidence_pct}%)</span>
-                    {entry.id < 0 && (
-                      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
-                        Queued Offline
-                      </span>
-                    )}
-                    {entry.review_status === "pending_review" && entry.id > 0 && (
-                      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
-                        Pending Agronomist Review
-                      </span>
-                    )}
-                    {entry.review_status === "overridden" && (
-                      <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">
-                        Verified by Agronomist
-                      </span>
-                    )}
-                      <div className="text-xs text-slate-500">
-                        {new Date(entry.timestamp).toLocaleString()} @ {entry.lat.toFixed(4)}, {entry.lng.toFixed(4)}
-                        {entry.notes ? ` — ${entry.notes}` : ""}
+                  <option value="auto">Auto (Visual Heuristic / TFLite)</option>
+                  <option value="Healthy">Demo: Healthy</option>
+                  <option value="Common Rust">Demo: Common Rust</option>
+                  <option value="Gray Leaf Spot">Demo: Gray Leaf Spot</option>
+                  <option value="Northern Leaf Blight">Demo: Northern Leaf Blight</option>
+                  <option value="low_conf">Demo: Low Confidence (&lt; 65%)</option>
+                </select>
+              )}
+
+              {errorMsg && (
+                <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                  {errorMsg}
+                </p>
+              )}
+            </div>
+          </section>
+
+          {/* Right: Plant Health Bento + Recent Updates */}
+          <div className="space-y-6 xl:col-span-6">
+            {prediction ? (
+              <section className="glass-card rounded-3xl p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-bold text-slate-900">Plant Health Analysis</h2>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="print:hidden inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      Print
+                    </button>
+                    <span
+                      className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase ${
+                        prediction.is_uncertain
+                          ? "bg-amber-100 text-amber-800"
+                          : localizedAdvice?.severity === "high"
+                            ? "bg-rose-100 text-rose-700"
+                            : localizedAdvice?.severity === "moderate"
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-forest-100 text-forest-700"
+                      }`}
+                    >
+                      {prediction.is_uncertain
+                        ? "Needs Review"
+                        : `${localizedAdvice?.severity ?? "moderate"} risk`}
+                    </span>
+                  </div>
+                </div>
+
+                {/* 2x2 Bento Metric Tiles (inspired by Zolve Plant Health) */}
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-forest-100 text-forest-700">
+                      <Leaf className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-medium text-slate-500">Condition</div>
+                      <div className="truncate text-sm font-bold text-slate-900">
+                        {prediction.is_uncertain
+                          ? t("uncertainTitle")
+                          : localizedAdvice?.display_name ?? prediction.label}
                       </div>
                     </div>
                   </div>
-                  {entry.id > 0 && (
+
+                  <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-forest-100 text-forest-700">
+                      <Activity className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500">Confidence</div>
+                      <div className="text-sm font-bold text-slate-900">{prediction.confidence_pct}%</div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+                      <ShieldAlert className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500">Severity</div>
+                      <div className="text-sm font-bold capitalize text-slate-900">
+                        {localizedAdvice?.severity ?? "moderate"}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-forest-100 text-forest-700">
+                      <Cpu className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-medium text-slate-500">Inference Engine</div>
+                      <div className="text-sm font-bold text-slate-900">{prediction.model_mode}</div>
+                    </div>
+                  </div>
+                </div>
+
+                {prediction.is_uncertain && (
+                  <div className="mt-3 flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    <span>{t("uncertainWarning")}</span>
+                  </div>
+                )}
+
+                {/* 4-Class Confidence Breakdown */}
+                {prediction.probabilities && Object.keys(prediction.probabilities).length > 0 && (
+                  <div className="mt-4 space-y-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Class Probability Breakdown
+                    </div>
+                    {Object.entries(prediction.probabilities)
+                      .sort((a, b) => b[1] - a[1])
+                      .map(([cls, prob]) => {
+                        const pct = Math.round(prob * 1000) / 10;
+                        const isTop = cls === prediction.label;
+                        return (
+                          <div key={cls} className="space-y-1">
+                            <div className="flex justify-between text-xs font-medium">
+                              <span className={isTop ? "font-bold text-forest-700" : "text-slate-600"}>
+                                {cls}
+                              </span>
+                              <span className="font-semibold text-slate-900">{pct}%</span>
+                            </div>
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/80">
+                              <div
+                                className={`h-full rounded-full transition-all duration-500 ${
+                                  isTop ? "bg-forest-600" : "bg-slate-400"
+                                }`}
+                                style={{ width: `${Math.max(2, pct)}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+
+                {/* Symptoms & Treatment */}
+                {localizedAdvice && (
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-2xl bg-slate-50 p-3.5">
+                      <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700">
+                        {t("symptoms")}
+                      </h3>
+                      <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-600">
+                        {localizedAdvice.symptoms.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="rounded-2xl bg-forest-50 p-3.5">
+                      <h3 className="text-xs font-bold uppercase tracking-wide text-forest-700">
+                        {t("treatment")}
+                      </h3>
+                      <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-700">
+                        {localizedAdvice.treatment.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+
+                {/* Plot & GPS Logging */}
+                <div className="mt-4 space-y-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="font-semibold text-slate-600">Plot:</span>
+                    {["North Plot", "South Plot", "Plot A", "Riverbed"].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setPlotName(preset)}
+                        className={`rounded-full px-2.5 py-0.5 font-semibold transition ${
+                          plotName === preset
+                            ? "bg-forest-600 text-white"
+                            : "border border-slate-200 bg-white text-slate-600 hover:bg-forest-50"
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      type="text"
+                      value={plotName}
+                      onChange={(e) => setPlotName(e.target.value)}
+                      placeholder="Plot name"
+                      className="sm:w-36 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-forest-600"
+                    />
+                    <input
+                      type="text"
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder={t("fieldNotesPlaceholder")}
+                      className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-forest-600"
+                    />
                     <button
                       type="button"
-                      onClick={() => void handleDeleteLog(entry.id)}
-                      className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                      aria-label="Delete scan log"
+                      onClick={() => void handleLogDetection()}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-full bg-forest-700 px-4 py-2 text-xs font-semibold text-white hover:bg-forest-800"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <MapPin className="h-3.5 w-3.5" />
+                      {t("logGps")}
                     </button>
+                  </div>
+                  {gpsStatus && (
+                    <p className="flex items-center gap-1.5 text-xs font-semibold text-forest-700">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {gpsStatus}
+                    </p>
                   )}
-                </li>
-              ))
+                </div>
+              </section>
+            ) : (
+              <section className="glass-card flex flex-col justify-center rounded-3xl p-6">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-forest-100 text-forest-700">
+                    <Sparkles className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">Ready to Diagnose</h2>
+                    <p className="text-xs text-slate-500">
+                      Capture or upload a maize leaf on the left, then click <strong>Analyze Leaf</strong>.
+                    </p>
+                  </div>
+                </div>
+              </section>
             )}
-          </ul>
+
+            {/* Recent Updates / Scans Card (inspired by Zolve & Mobile Notes UI) */}
+            <section className="glass-card rounded-3xl p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">Recent Scans</h2>
+                  <p className="text-xs text-slate-500">
+                    {isOnline ? `${logs.length} synced` : "Offline mode"} · {offlineLogs.length} queued
+                  </p>
+                </div>
+                <Link
+                  href="/farmer/history"
+                  className="text-xs font-semibold text-forest-700 hover:underline"
+                >
+                  See all →
+                </Link>
+              </div>
+
+              <div className="mt-4 space-y-2.5">
+                {combinedMapLogs.length === 0 ? (
+                  <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 py-6 text-center text-xs text-slate-500">
+                    {t("noLogs")}
+                  </p>
+                ) : (
+                  combinedMapLogs.slice(0, 4).map((entry) => (
+                    <div
+                      key={entry.client_id ?? entry.id}
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-2.5 transition hover:bg-white"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        {entry.image_data_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={entry.image_data_url}
+                            alt={entry.disease}
+                            onClick={() =>
+                              setLightbox({
+                                src: entry.image_data_url!,
+                                caption: `${entry.verified_label ?? entry.disease} (${entry.confidence_pct}%)`,
+                              })
+                            }
+                            className="h-12 w-12 shrink-0 cursor-pointer rounded-xl object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-forest-100 text-forest-700">
+                            <Leaf className="h-5 w-5" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-bold text-slate-900">
+                            {entry.verified_label ?? entry.disease}
+                          </div>
+                          <div className="truncate text-[11px] text-slate-500">
+                            {entry.plot_name ? `${entry.plot_name} · ` : ""}
+                            {new Date(entry.timestamp).toLocaleString()}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                            entry.id < 0 || entry.review_status === "pending_review"
+                              ? "bg-amber-100 text-amber-800"
+                              : entry.review_status === "retake_requested"
+                                ? "bg-rose-100 text-rose-700"
+                                : "bg-forest-100 text-forest-700"
+                          }`}
+                        >
+                          {entry.confidence_pct}%
+                        </span>
+                        {entry.id > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteLog(entry.id)}
+                            aria-label="Delete scan log"
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+          </div>
+        </div>
+
+        {/* Bottom Full-Width Field Map */}
+        <section className="glass-card rounded-3xl p-6">
+          <div className="mb-3 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">{t("mapTitle")}</h2>
+              <p className="text-xs text-slate-500">Geotagged leaf detections across your plots</p>
+            </div>
+            <Link href="/farmer/map" className="text-xs font-semibold text-forest-700 hover:underline">
+              Open Analytical Map →
+            </Link>
+          </div>
+          <FieldMap logs={combinedMapLogs} />
         </section>
       </div>
+
       <ImageLightbox
         src={lightbox?.src ?? null}
         caption={lightbox?.caption}
