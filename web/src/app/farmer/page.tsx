@@ -87,9 +87,11 @@ export default function FarmerPage() {
   const [lightbox, setLightbox] = useState<{ src: string; caption: string } | null>(null);
 
   const [webcamActive, setWebcamActive] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const previewImgRef = useRef<HTMLImageElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadLogs = useCallback(async () => {
     const pending = await listOfflineLogs().catch(() => []);
@@ -120,14 +122,26 @@ export default function FarmerPage() {
 
   useEffect(() => () => stopWebcam(), [stopWebcam]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const applySelectedFile = (file: File | undefined) => {
     if (!file) return;
     setSelectedBlob(file);
     setPrediction(null);
     setErrorMsg(null);
     setGpsStatus("");
     setPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    applySelectedFile(e.target.files?.[0]);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragOver(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file && file.type.startsWith("image/")) {
+      applySelectedFile(file);
+    }
   };
 
   const startWebcam = async () => {
@@ -311,8 +325,18 @@ export default function FarmerPage() {
                 </span>
               </div>
 
-              {/* Scanner Viewport */}
-              <div className="relative mt-5 flex min-h-[280px] items-center justify-center overflow-hidden rounded-3xl border border-forest-100 bg-gradient-to-br from-forest-50 via-white to-forest-100/70 p-4">
+              {/* Scanner Viewport (supports drag-and-drop & click-to-upload) */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOver(true);
+                }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={handleDrop}
+                className={`relative mt-5 flex min-h-[280px] items-center justify-center overflow-hidden rounded-3xl border bg-gradient-to-br from-forest-50 via-white to-forest-100/70 p-4 transition ${
+                  dragOver ? "border-forest-600 ring-2 ring-forest-500/40" : "border-forest-100"
+                }`}
+              >
                 {/* Corner Reticle Brackets */}
                 <span className="pointer-events-none absolute left-4 top-4 h-6 w-6 rounded-tl-xl border-l-2 border-t-2 border-forest-600/50" />
                 <span className="pointer-events-none absolute right-4 top-4 h-6 w-6 rounded-tr-xl border-r-2 border-t-2 border-forest-600/50" />
@@ -369,13 +393,19 @@ export default function FarmerPage() {
                     )}
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center gap-2 text-center text-slate-400">
+                  <button
+                    type="button"
+                    onClick={() => galleryInputRef.current?.click()}
+                    className="flex flex-col items-center gap-2 text-center text-slate-400 transition hover:text-forest-700"
+                  >
                     <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white shadow-sm">
                       <Upload className="h-6 w-6 text-forest-600" />
                     </div>
                     <span className="text-sm font-medium text-slate-600">{t("noPhoto")}</span>
-                    <span className="text-xs text-slate-400">Take a clear photo or upload from gallery</span>
-                  </div>
+                    <span className="text-xs text-slate-400">
+                      Drag &amp; drop a leaf image here, or click to upload
+                    </span>
+                  </button>
                 )}
               </div>
 
@@ -407,6 +437,18 @@ export default function FarmerPage() {
                     type="file"
                     accept="image/*"
                     capture="environment"
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
+                </label>
+
+                <label className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 sm:w-auto">
+                  <Upload className="h-4 w-4 text-forest-600" />
+                  {t("uploadPhoto")}
+                  <input
+                    ref={galleryInputRef}
+                    type="file"
+                    accept="image/*"
                     onChange={handleFileChange}
                     className="hidden"
                   />
