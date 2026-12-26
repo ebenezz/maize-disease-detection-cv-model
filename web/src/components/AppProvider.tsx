@@ -91,7 +91,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const savedLang = localStorage.getItem(LANG_STORAGE_KEY) as LanguageCode | null;
-    if (savedLang && (savedLang === "en" || savedLang === "am" || savedLang === "sw")) {
+    if (savedLang && (savedLang === "en" || savedLang === "am" || savedLang === "om")) {
       setLangState(savedLang);
     }
     setIsOnline(navigator.onLine);

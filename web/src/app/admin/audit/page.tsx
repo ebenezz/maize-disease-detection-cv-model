@@ -10,7 +10,7 @@ import { fetchAuditLogs } from "@/lib/api";
 import type { AuditLog } from "@/lib/types";
 
 export default function AdminAuditPage() {
-  const { showToast } = useAppContext();
+  const { t, showToast } = useAppContext();
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [actionFilter, setActionFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -71,7 +71,7 @@ export default function AdminAuditPage() {
           <div className="flex items-center gap-2">
             <ClipboardList className="h-5 w-5 text-forest-600" />
             <div>
-              <h2 className="text-base font-bold text-slate-900">System Audit Log</h2>
+              <h2 className="text-base font-bold text-slate-900">{t("auditLogTitle")}</h2>
               <p className="text-xs text-slate-500">
                 Tracks administrative actions across user accounts, advice updates, model settings, and exports.
               </p>

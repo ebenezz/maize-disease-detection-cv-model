@@ -6,10 +6,11 @@ import { BookOpen, Camera, Search } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
 import { RoleGuard } from "@/components/RoleGuard";
 import { fetchAdviceMap } from "@/lib/api";
+import { DISEASE_TRANSLATIONS } from "@/lib/i18n";
 import type { AdviceEntry } from "@/lib/types";
 
 export default function FarmerDiseaseGuidePage() {
-  const { showToast } = useAppContext();
+  const { lang, t, showToast } = useAppContext();
   const [adviceMap, setAdviceMap] = useState<Record<string, AdviceEntry>>({});
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -41,10 +42,8 @@ export default function FarmerDiseaseGuidePage() {
             <div className="flex items-center gap-2">
               <BookOpen className="h-5 w-5 text-forest-600" />
               <div>
-                <h2 className="text-base font-bold text-slate-900">Maize Disease Reference Guide</h2>
-                <p className="text-xs text-slate-500">
-                  Learn key symptoms and recommended field treatments before an outbreak spreads.
-                </p>
+                <h2 className="text-base font-bold text-slate-900">{t("guideTitle")}</h2>
+                <p className="text-xs text-slate-500">{t("guideSubtitle")}</p>
               </div>
             </div>
 
@@ -53,7 +52,7 @@ export default function FarmerDiseaseGuidePage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-forest-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-forest-700"
             >
               <Camera className="h-4 w-4" />
-              Scan a Leaf
+              {t("newLeafScan")}
             </Link>
           </div>
 
@@ -79,50 +78,57 @@ export default function FarmerDiseaseGuidePage() {
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            {entries.map(([key, entry]) => (
-              <article key={key} className="glass-card flex flex-col justify-between rounded-3xl p-6">
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-lg font-bold text-forest-700">{entry.display_name}</h3>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${
-                        entry.severity === "high"
-                          ? "bg-rose-100 text-rose-700"
-                          : entry.severity === "moderate"
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-forest-100 text-forest-700"
-                      }`}
-                    >
-                      Severity: {entry.severity}
-                    </span>
-                  </div>
-
-                  <p className="mt-2 text-sm text-slate-600">{entry.summary}</p>
-
-                  <div className="mt-4 space-y-3">
-                    <div className="rounded-xl bg-slate-50 p-3">
-                      <h4 className="text-xs font-bold uppercase tracking-wide text-slate-700">Key Symptoms</h4>
-                      <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-slate-700">
-                        {entry.symptoms.map((sym) => (
-                          <li key={sym}>{sym}</li>
-                        ))}
-                      </ul>
+            {entries.map(([key, entry]) => {
+              const localized = DISEASE_TRANSLATIONS[lang]?.[key];
+              return (
+                <article key={key} className="glass-card flex flex-col justify-between rounded-3xl p-6">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-lg font-bold text-forest-700">
+                        {localized?.display_name ?? entry.display_name}
+                      </h3>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${
+                          entry.severity === "high"
+                            ? "bg-rose-100 text-rose-700"
+                            : entry.severity === "moderate"
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-forest-100 text-forest-700"
+                        }`}
+                      >
+                        {entry.severity}
+                      </span>
                     </div>
 
-                    <div className="rounded-xl bg-forest-50 p-3">
-                      <h4 className="text-xs font-bold uppercase tracking-wide text-forest-700">
-                        Recommended Action
-                      </h4>
-                      <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-slate-700">
-                        {entry.treatment.map((step) => (
-                          <li key={step}>{step}</li>
-                        ))}
-                      </ul>
+                    <p className="mt-2 text-sm text-slate-600">{localized?.summary ?? entry.summary}</p>
+
+                    <div className="mt-4 space-y-3">
+                      <div className="rounded-xl bg-slate-50 p-3">
+                        <h4 className="text-xs font-bold uppercase tracking-wide text-slate-700">
+                          {t("symptoms")}
+                        </h4>
+                        <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-slate-700">
+                          {entry.symptoms.map((sym) => (
+                            <li key={sym}>{sym}</li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="rounded-xl bg-forest-50 p-3">
+                        <h4 className="text-xs font-bold uppercase tracking-wide text-forest-700">
+                          {t("treatment")}
+                        </h4>
+                        <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-slate-700">
+                          {entry.treatment.map((step) => (
+                            <li key={step}>{step}</li>
+                          ))}
+                        </ul>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         )}
       </div>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   Eye,
   EyeOff,
+  Globe,
   KeyRound,
   Leaf,
   Loader2,
@@ -13,7 +14,9 @@ import {
   UserPlus,
 } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
+import { CustomSelect } from "@/components/CustomSelect";
 import { forgotPasswordRequest, resetPasswordRequest } from "@/lib/api";
+import { LANGUAGE_LABELS, type LanguageCode } from "@/lib/i18n";
 import type { Role } from "@/lib/types";
 
 const DEMO_ACCOUNTS: Array<{ label: string; email: string; password: string; role: Role }> = [
@@ -24,7 +27,7 @@ const DEMO_ACCOUNTS: Array<{ label: string; email: string; password: string; rol
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, register, showToast } = useAppContext();
+  const { login, register, lang, setLang, t, showToast } = useAppContext();
   const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("farmer@maize.local");
@@ -116,25 +119,39 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-forest-50 px-4 py-10 sm:px-6">
       <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-8 shadow-lg shadow-forest-800/5 sm:p-10">
-        {/* Brand Header */}
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-forest-700 text-white shadow-sm">
-            <Leaf className="h-6 w-6" />
+        {/* Brand Header + Language Switcher */}
+        <div className="mb-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-forest-700 text-white shadow-sm">
+              <Leaf className="h-6 w-6" />
+            </div>
+            <div>
+              <div className="text-lg font-bold tracking-tight text-slate-900">{t("appTitle")}</div>
+              <div className="text-xs text-slate-500">{t("appSubtitle")}</div>
+            </div>
           </div>
-          <div>
-            <div className="text-lg font-bold tracking-tight text-slate-900">Maize Leaf Doctor</div>
-            <div className="text-xs text-slate-500">AI Crop Disease Screening &amp; Field Map</div>
-          </div>
+          <CustomSelect
+            ariaLabel="Language"
+            compact
+            value={lang}
+            onChange={(val) => setLang(val as LanguageCode)}
+            leadingIcon={<Globe className="h-3.5 w-3.5 text-slate-500" />}
+            className="w-36 shrink-0"
+            options={(Object.keys(LANGUAGE_LABELS) as LanguageCode[]).map((code) => ({
+              value: code,
+              label: LANGUAGE_LABELS[code],
+            }))}
+          />
         </div>
 
         <div className="border-t border-slate-100 pt-6">
           <div>
             <h2 className="text-2xl font-bold text-slate-900">
               {mode === "login"
-                ? "Welcome back"
+                ? t("welcomeBack")
                 : mode === "register"
-                  ? "Create a Farmer account"
-                  : "Reset your password"}
+                  ? t("createAccount")
+                  : t("resetPassword")}
             </h2>
             <p className="mt-1.5 text-sm text-slate-500">
               {mode === "login"
@@ -205,7 +222,7 @@ export default function LoginPage() {
                       }}
                       className="text-xs font-semibold text-forest-700 hover:underline"
                     >
-                      Forgot password?
+                      {t("forgotPassword")}
                     </button>
                   )}
                 </div>
@@ -284,12 +301,12 @@ export default function LoginPage() {
               {submitting
                 ? "Please wait..."
                 : mode === "login"
-                  ? "Sign In"
+                  ? t("signIn")
                   : mode === "register"
-                    ? "Create Farmer Account"
+                    ? t("createAccount")
                     : resetStage === "request"
                       ? "Send Reset Code"
-                      : "Reset Password"}
+                      : t("resetPassword")}
             </button>
           </form>
 
@@ -304,7 +321,7 @@ export default function LoginPage() {
                 }}
                 className="font-semibold text-forest-700 hover:underline"
               >
-                {mode === "login" ? "Register" : "Sign In"}
+                {mode === "login" ? t("register") : t("signIn")}
               </button>
             </p>
           )}

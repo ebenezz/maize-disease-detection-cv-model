@@ -12,7 +12,7 @@ import { fetchLogs } from "@/lib/api";
 import type { AnalyticsSummary, ScanLog } from "@/lib/types";
 
 export default function FarmerAnalyticalMapPage() {
-  const { showToast } = useAppContext();
+  const { t, showToast } = useAppContext();
   const [logs, setLogs] = useState<ScanLog[]>([]);
   const [plotFilter, setPlotFilter] = useState("all");
   const [diseaseFilter, setDiseaseFilter] = useState("all");
@@ -88,7 +88,7 @@ export default function FarmerAnalyticalMapPage() {
             <div className="flex items-center gap-2">
               <MapPin className="h-5 w-5 text-forest-600" />
               <div>
-                <h2 className="text-base font-bold text-slate-900">Analytical Field Map</h2>
+                <h2 className="text-base font-bold text-slate-900">{t("navAnalyticalMap")}</h2>
                 <p className="text-xs text-slate-500">Inspect GPS clusters across your maize plots.</p>
               </div>
             </div>
@@ -124,7 +124,7 @@ export default function FarmerAnalyticalMapPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-forest-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-forest-700"
               >
                 <Camera className="h-3.5 w-3.5" />
-                New Scan
+                {t("newLeafScan")}
               </Link>
             </div>
           </div>

@@ -12,7 +12,7 @@ import { downloadExportFile, fetchAnalytics, fetchLogs } from "@/lib/api";
 import type { AnalyticsSummary, ScanLog } from "@/lib/types";
 
 export default function AgronomistRegionalMapPage() {
-  const { showToast } = useAppContext();
+  const { t, showToast } = useAppContext();
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [logs, setLogs] = useState<ScanLog[]>([]);
   const [diseaseFilter, setDiseaseFilter] = useState("all");
@@ -49,10 +49,10 @@ export default function AgronomistRegionalMapPage() {
         {/* KPI Cards */}
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { label: "Pending Queue", value: analytics?.pending_review_count ?? 0 },
-            { label: "Verified by Expert", value: analytics?.verified_count ?? 0 },
-            { label: "Overridden by Expert", value: analytics?.overridden_count ?? 0 },
-            { label: "AI Agreement Rate", value: `${analytics?.ai_agreement_pct ?? 100}%` },
+            { label: t("tabPending"), value: analytics?.pending_review_count ?? 0 },
+            { label: t("tabVerified"), value: analytics?.verified_count ?? 0 },
+            { label: t("tabOverridden"), value: analytics?.overridden_count ?? 0 },
+            { label: t("aiAgreementRate"), value: `${analytics?.ai_agreement_pct ?? 100}%` },
           ].map((card) => (
             <div key={card.label} className="glass-card rounded-3xl p-4">
               <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{card.label}</div>
@@ -69,7 +69,7 @@ export default function AgronomistRegionalMapPage() {
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-amber-600" />
             <div>
-              <h2 className="text-base font-bold text-slate-900">AI Misclassification Insights</h2>
+              <h2 className="text-base font-bold text-slate-900">{t("misclassTitle")}</h2>
               <p className="text-xs text-slate-500">
                 Most frequent overrides where the Agronomist corrected the model&apos;s prediction.
               </p>
@@ -107,7 +107,7 @@ export default function AgronomistRegionalMapPage() {
             <div className="flex items-center gap-2">
               <MapPin className="h-5 w-5 text-forest-600" />
               <div>
-                <h2 className="text-base font-bold text-slate-900">Regional Field Map ({logs.length} scans)</h2>
+                <h2 className="text-base font-bold text-slate-900">{t("agroMapTitle")} ({logs.length})</h2>
                 <p className="text-xs text-slate-500">Monitor disease clusters across all farms.</p>
               </div>
             </div>

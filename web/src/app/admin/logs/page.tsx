@@ -20,7 +20,7 @@ type ConfirmAction =
   | null;
 
 export default function AdminLogsPage() {
-  const { showToast } = useAppContext();
+  const { t, showToast } = useAppContext();
   const [logs, setLogs] = useState<ScanLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"split" | "map" | "table">("split");
@@ -184,7 +184,7 @@ export default function AdminLogsPage() {
                 <ShieldCheck className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Field Detections &amp; Map</h2>
+                <h2 className="text-lg font-bold text-slate-900">{t("navAdminLogs")}</h2>
                 <p className="text-xs text-slate-500">
                   {logs.length} scan(s) matching filters · switch between Split, Map, or Table view.
                 </p>
@@ -224,7 +224,7 @@ export default function AdminLogsPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-forest-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-forest-700"
               >
                 <Download className="h-3.5 w-3.5" />
-                Export CSV
+                {t("exportCsv")}
               </button>
               <button
                 type="button"
@@ -232,7 +232,7 @@ export default function AdminLogsPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Download className="h-3.5 w-3.5" />
-                Export JSON
+                {t("exportJson")}
               </button>
               <button
                 type="button"
@@ -240,14 +240,14 @@ export default function AdminLogsPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Printer className="h-3.5 w-3.5" />
-                Print
+                {t("printReport")}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmAction({ type: "clear_all" })}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
               >
-                Clear All
+                {t("clearAll")}
               </button>
             </div>
           </div>

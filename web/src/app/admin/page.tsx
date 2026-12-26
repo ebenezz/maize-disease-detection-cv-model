@@ -31,7 +31,7 @@ import {
 import type { AnalyticsSummary, ModelInfo, SupportMessage } from "@/lib/types";
 
 export default function AdminOverviewPage() {
-  const { showToast } = useAppContext();
+  const { t, showToast } = useAppContext();
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [modelInfo, setModelInfo] = useState<ModelInfo | null>(null);
   const [supportItems, setSupportItems] = useState<SupportMessage[]>([]);
@@ -110,13 +110,13 @@ export default function AdminOverviewPage() {
               <div>
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-forest-700">
                   <Leaf className="h-3.5 w-3.5" />
-                  Dashboard Overview
+                  {t("navAdminOverview")}
                 </span>
                 <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                  MAIZE INTELLIGENCE ECOSYSTEM
+                  {t("adminHeroTitle")}
                 </h2>
                 <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-                  Real-time crop disease surveillance, agronomist verification &amp; field analytics.
+                  {t("adminHeroSubtitle")}
                 </p>
               </div>
 
@@ -127,7 +127,7 @@ export default function AdminOverviewPage() {
                   className="group rounded-2xl border border-white/80 bg-white/75 p-4 backdrop-blur-md transition hover:bg-white"
                 >
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
-                    <span>Total Field Scans</span>
+                    <span>{t("totalFieldScans")}</span>
                     <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-xs transition group-hover:bg-forest-600 group-hover:text-white">
                       <ArrowUpRight className="h-3.5 w-3.5" />
                     </span>
@@ -146,7 +146,7 @@ export default function AdminOverviewPage() {
                   className="group rounded-2xl border border-white/80 bg-white/75 p-4 backdrop-blur-md transition hover:bg-white"
                 >
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
-                    <span>Healthy Crop Rate</span>
+                    <span>{t("healthyCropRate")}</span>
                     <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-xs transition group-hover:bg-forest-600 group-hover:text-white">
                       <ArrowUpRight className="h-3.5 w-3.5" />
                     </span>
@@ -220,7 +220,7 @@ export default function AdminOverviewPage() {
               </div>
               <div className="mt-4">
                 <div className="text-2xl font-bold text-slate-900">{diseasedCount}</div>
-                <div className="text-xs text-slate-500">Diseased Scans</div>
+                <div className="text-xs text-slate-500">{t("diseasedScans")}</div>
               </div>
             </div>
 
@@ -237,7 +237,7 @@ export default function AdminOverviewPage() {
                 <div className="text-2xl font-bold text-slate-900">
                   {analytics?.pending_review_count ?? 0}
                 </div>
-                <div className="text-xs text-slate-500">Pending Review</div>
+                <div className="text-xs text-slate-500">{t("pendingReview")}</div>
               </div>
             </div>
 
@@ -254,7 +254,7 @@ export default function AdminOverviewPage() {
                 <div className="truncate text-base font-bold text-slate-900">
                   {analytics?.most_common_disease ?? "—"}
                 </div>
-                <div className="text-xs text-slate-500">Top Condition</div>
+                <div className="text-xs text-slate-500">{t("topCondition")}</div>
               </div>
             </div>
           </div>
@@ -262,7 +262,7 @@ export default function AdminOverviewPage() {
           {/* Model Health & Guardrail Card */}
           <div className="glass-card rounded-3xl p-5 sm:p-6 lg:col-span-3">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-slate-900">Model Health</span>
+              <span className="text-sm font-bold text-slate-900">{t("modelHealth")}</span>
               <span className="inline-flex items-center gap-1 rounded-full bg-forest-100 px-2.5 py-0.5 text-[11px] font-bold text-forest-700">
                 <CheckCircle2 className="h-3 w-3" /> Active
               </span>
@@ -346,7 +346,7 @@ export default function AdminOverviewPage() {
           <div className="glass-card rounded-3xl p-6 sm:p-7">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Scan Activity</h3>
+                <h3 className="text-base font-bold text-slate-900">{t("scanActivity")}</h3>
                 <p className="text-xs text-slate-500">Daily maize leaf screenings across all farms</p>
               </div>
               {peakDay && (
@@ -398,7 +398,7 @@ export default function AdminOverviewPage() {
           <div className="glass-card rounded-3xl p-6 sm:p-7">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Disease Distribution</h3>
+                <h3 className="text-base font-bold text-slate-900">{t("diseaseDistribution")}</h3>
                 <p className="text-xs text-slate-500">Breakdown by detected maize condition</p>
               </div>
               <Link

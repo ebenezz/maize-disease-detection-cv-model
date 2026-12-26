@@ -302,7 +302,7 @@ export default function FarmerPage() {
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-xl font-bold tracking-tight text-slate-900">Maize Leaf Scanner</h2>
+                  <h2 className="text-xl font-bold tracking-tight text-slate-900">{t("scannerTitle")}</h2>
                   <p className="text-xs text-slate-500">{t("captureHint")}</p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-forest-100 px-3 py-1 text-xs font-semibold text-forest-700">
@@ -461,7 +461,7 @@ export default function FarmerPage() {
             {prediction ? (
               <section className="glass-card rounded-3xl p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-base font-bold text-slate-900">Plant Health Analysis</h2>
+                  <h2 className="text-base font-bold text-slate-900">{t("diagnosisTitle")}</h2>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -662,10 +662,8 @@ export default function FarmerPage() {
                     <Sparkles className="h-5 w-5" />
                   </div>
                   <div>
-                    <h2 className="text-base font-bold text-slate-900">Ready to Diagnose</h2>
-                    <p className="text-xs text-slate-500">
-                      Capture or upload a maize leaf on the left, then click <strong>Analyze Leaf</strong>.
-                    </p>
+                    <h2 className="text-base font-bold text-slate-900">{t("readyToDiagnose")}</h2>
+                    <p className="text-xs text-slate-500">{t("readyHint")}</p>
                   </div>
                 </div>
               </section>
@@ -675,16 +673,16 @@ export default function FarmerPage() {
             <section className="glass-card rounded-3xl p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">Recent Scans</h2>
+                  <h2 className="text-base font-bold text-slate-900">{t("recentScans")}</h2>
                   <p className="text-xs text-slate-500">
-                    {isOnline ? `${logs.length} synced` : "Offline mode"} · {offlineLogs.length} queued
+                    {isOnline ? `${logs.length} synced` : t("offline")} · {offlineLogs.length} queued
                   </p>
                 </div>
                 <Link
                   href="/farmer/history"
                   className="text-xs font-semibold text-forest-700 hover:underline"
                 >
-                  See all →
+                  {t("seeAll")}
                 </Link>
               </div>
 

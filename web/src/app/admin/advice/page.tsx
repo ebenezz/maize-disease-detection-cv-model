@@ -16,7 +16,7 @@ const SEVERITY_OPTIONS: Array<{ value: Severity; label: string }> = [
 ];
 
 export default function AdminAdvicePage() {
-  const { showToast } = useAppContext();
+  const { t, showToast } = useAppContext();
   const [adviceMap, setAdviceMap] = useState<Record<string, AdviceEntry>>({});
   const [loading, setLoading] = useState(true);
 
@@ -175,7 +175,7 @@ export default function AdminAdvicePage() {
               <BookOpen className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900">Treatment Advice Catalog</h2>
+              <h2 className="text-base font-bold text-slate-900">{t("adviceCatalog")}</h2>
               <p className="text-xs text-slate-500">
                 Clinical protocols displayed to farmers after leaf diagnosis ({diseaseKeys.length} conditions).
               </p>

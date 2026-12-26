@@ -7,7 +7,7 @@ import { RoleGuard } from "@/components/RoleGuard";
 import { changePasswordRequest } from "@/lib/api";
 
 export default function ProfilePage() {
-  const { user, updateProfile, showToast } = useAppContext();
+  const { user, updateProfile, t, showToast } = useAppContext();
   const [name, setName] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
 
@@ -72,7 +72,7 @@ export default function ProfilePage() {
         <section className="glass-card rounded-3xl p-6">
           <div className="flex items-center gap-2">
             <UserCheck className="h-5 w-5 text-forest-600" />
-            <h2 className="text-base font-bold text-slate-900">Account Profile</h2>
+            <h2 className="text-base font-bold text-slate-900">{t("accountProfile")}</h2>
           </div>
           <p className="mt-1 text-sm text-slate-500">
             Update your display name shown on field scans and reviews.
@@ -114,7 +114,7 @@ export default function ProfilePage() {
               className="inline-flex items-center gap-2 rounded-xl bg-forest-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-700 disabled:opacity-60"
             >
               <Save className="h-4 w-4" />
-              {savingProfile ? "Saving..." : "Save Profile"}
+              {savingProfile ? "Saving..." : t("saveProfile")}
             </button>
           </form>
         </section>
@@ -123,7 +123,7 @@ export default function ProfilePage() {
         <section className="glass-card rounded-3xl p-6">
           <div className="flex items-center gap-2">
             <KeyRound className="h-5 w-5 text-forest-600" />
-            <h2 className="text-base font-bold text-slate-900">Change Password</h2>
+            <h2 className="text-base font-bold text-slate-900">{t("changePassword")}</h2>
           </div>
           <p className="mt-1 text-sm text-slate-500">
             Use at least 6 characters for your account password.
@@ -171,7 +171,7 @@ export default function ProfilePage() {
               className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
             >
               <KeyRound className="h-4 w-4" />
-              {savingPassword ? "Updating..." : "Update Password"}
+              {savingPassword ? "Updating..." : t("updatePassword")}
             </button>
           </form>
         </section>

@@ -14,7 +14,7 @@ import type { ReviewUrgency, ScanLog } from "@/lib/types";
 const CLASSES = ["Healthy", "Common Rust", "Gray Leaf Spot", "Northern Leaf Blight"];
 
 export default function AgronomistPage() {
-  const { showToast } = useAppContext();
+  const { t, showToast } = useAppContext();
   const [statusFilter, setStatusFilter] = useState("pending_review");
   const [diseaseFilter, setDiseaseFilter] = useState("all");
   const [sortBy, setSortBy] = useState<"lowest_conf" | "newest">("lowest_conf");
@@ -216,9 +216,9 @@ export default function AgronomistPage() {
               <Stethoscope className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900">Agronomist Review Queue</h2>
+              <h2 className="text-base font-bold text-slate-900">{t("agroQueueTitle")}</h2>
               <p className="text-xs text-slate-500">
-                Inspect low-confidence scans and verify or override AI predictions ({filteredItems.length} shown).
+                {t("agroQueueSubtitle")} ({filteredItems.length})
               </p>
             </div>
           </div>
@@ -230,22 +230,22 @@ export default function AgronomistPage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
             >
               <Megaphone className="h-3.5 w-3.5" />
-              Send Advisory
+              {t("sendAdvisory")}
             </button>
             <Link
               href="/agronomist/map"
               className="inline-flex items-center gap-1.5 rounded-xl bg-forest-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-forest-700"
             >
               <MapPin className="h-3.5 w-3.5" />
-              Regional Map &amp; Insights
+              {t("navRegionalMap")}
             </Link>
             <div className="flex flex-wrap gap-1">
               {[
-                { key: "pending_review", label: "Pending" },
-                { key: "verified", label: "Verified" },
-                { key: "overridden", label: "Overridden" },
-                { key: "retake_requested", label: "Retake" },
-                { key: "all", label: "All" },
+                { key: "pending_review", label: t("tabPending") },
+                { key: "verified", label: t("tabVerified") },
+                { key: "overridden", label: t("tabOverridden") },
+                { key: "retake_requested", label: t("tabRetake") },
+                { key: "all", label: t("tabAll") },
               ].map((tab) => (
                 <button
                   key={tab.key}

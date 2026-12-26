@@ -48,7 +48,7 @@ function downloadFarmerCsv(rows: ScanLog[]): void {
 }
 
 export default function FarmerHistoryPage() {
-  const { user, isOnline, showToast } = useAppContext();
+  const { user, isOnline, t, showToast } = useAppContext();
   const [logs, setLogs] = useState<ScanLog[]>([]);
   const [offlineLogs, setOfflineLogs] = useState<OfflinePendingLog[]>([]);
   const [diseaseFilter, setDiseaseFilter] = useState("all");
@@ -140,7 +140,7 @@ export default function FarmerHistoryPage() {
         {/* Farm Health & Expert Feedback Summary */}
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="glass-card rounded-3xl p-4">
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Farm Health Score</div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("farmHealthScore")}</div>
             <div className="mt-1 text-2xl font-bold text-forest-700">{farmHealthPct}% Healthy</div>
             <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-amber-100">
               <div className="h-full rounded-full bg-forest-600" style={{ width: `${farmHealthPct}%` }} />
@@ -148,7 +148,7 @@ export default function FarmerHistoryPage() {
           </div>
 
           <div className="glass-card rounded-3xl p-4">
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Total My Scans</div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("totalMyScans")}</div>
             <div className="mt-1 text-2xl font-bold text-forest-700">{combinedLogs.length}</div>
             <div className="mt-1 text-xs text-slate-500">{healthyCount} healthy · {combinedLogs.length - healthyCount} diseased</div>
           </div>
@@ -163,7 +163,7 @@ export default function FarmerHistoryPage() {
             }`}
           >
             <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <span>Expert Replies</span>
+              <span>{t("expertReplies")}</span>
               <Bell className="h-4 w-4 text-amber-600" />
             </div>
             <div className="mt-1 text-2xl font-bold text-forest-700">{expertRepliesCount}</div>
@@ -173,7 +173,7 @@ export default function FarmerHistoryPage() {
           </button>
 
           <div className="glass-card rounded-3xl p-4">
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Pending / Queued</div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("pendingQueued")}</div>
             <div className="mt-1 text-2xl font-bold text-amber-600">{pendingCount}</div>
             <div className="mt-1 text-xs text-slate-500">{offlineLogs.length} offline queued</div>
           </div>
@@ -185,9 +185,9 @@ export default function FarmerHistoryPage() {
             <div className="flex items-center gap-2">
               <History className="h-5 w-5 text-forest-600" />
               <div>
-                <h2 className="text-base font-bold text-slate-900">Interaction History &amp; Field Map</h2>
+                <h2 className="text-base font-bold text-slate-900">{t("historyTitle")}</h2>
                 <p className="text-xs text-slate-500">
-                  {isOnline ? "Synced with server" : "Offline mode"} · {displayedLogs.length} scans shown
+                  {isOnline ? t("online") : t("offline")} · {displayedLogs.length} scans
                 </p>
               </div>
             </div>
@@ -199,7 +199,7 @@ export default function FarmerHistoryPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Download className="h-3.5 w-3.5" />
-                My CSV
+                {t("myCsv")}
               </button>
               <button
                 type="button"
@@ -207,14 +207,14 @@ export default function FarmerHistoryPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Printer className="h-3.5 w-3.5" />
-                Print Report
+                {t("printReport")}
               </button>
               <Link
                 href="/farmer"
                 className="inline-flex items-center gap-1.5 rounded-xl bg-forest-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-forest-700"
               >
                 <Camera className="h-4 w-4" />
-                New Leaf Scan
+                {t("newLeafScan")}
               </Link>
             </div>
           </div>

@@ -17,7 +17,7 @@ import {
 import type { Role, User } from "@/lib/types";
 
 export default function AdminUsersPage() {
-  const { user: currentUser, showToast } = useAppContext();
+  const { user: currentUser, t, showToast } = useAppContext();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -292,7 +292,7 @@ export default function AdminUsersPage() {
         <section className="glass-card rounded-3xl p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-bold text-slate-900">User Directory</h2>
+              <h2 className="text-base font-bold text-slate-900">{t("userDirectory")}</h2>
               <p className="text-xs text-slate-500">
                 Manage Farmer, Agronomist, and Super Admin accounts ({filteredUsers.length} shown).
               </p>
@@ -303,7 +303,7 @@ export default function AdminUsersPage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-forest-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-forest-700"
             >
               <Plus className="h-4 w-4" />
-              Add User
+              {t("addUser")}
             </button>
           </div>
 

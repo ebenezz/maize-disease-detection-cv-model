@@ -159,32 +159,32 @@ export function AppHeader() {
 
   const allNavGroups: NavGroup[] = [
     {
-      title: "Farmer",
+      title: t("navGroupFarmer"),
       roles: ["farmer"],
       items: [
-        { href: "/farmer", label: "New", icon: PlusCircle },
-        { href: "/farmer/guide", label: "Guide", icon: BookOpen },
-        { href: "/farmer/map", label: "Analytical Map", icon: MapPin },
+        { href: "/farmer", label: t("navNew"), icon: PlusCircle },
+        { href: "/farmer/guide", label: t("navGuide"), icon: BookOpen },
+        { href: "/farmer/map", label: t("navAnalyticalMap"), icon: MapPin },
       ],
     },
     {
-      title: "Agronomist",
+      title: t("navGroupAgronomist"),
       roles: ["agronomist"],
       items: [
-        { href: "/agronomist", label: "Review Queue", icon: Stethoscope },
-        { href: "/agronomist/map", label: "Regional Map & Insights", icon: MapPin },
+        { href: "/agronomist", label: t("navReviewQueue"), icon: Stethoscope },
+        { href: "/agronomist/map", label: t("navRegionalMap"), icon: MapPin },
       ],
     },
     {
-      title: "Super Admin",
+      title: t("navGroupAdmin"),
       roles: ["super_admin"],
       items: [
-        { href: "/admin", label: "Overview & Analytics", icon: BarChart3 },
-        { href: "/admin/logs", label: "Field Logs & Map", icon: MapPin },
-        { href: "/admin/users", label: "User Management", icon: Users },
-        { href: "/admin/advice", label: "Treatment Advice", icon: BookOpen },
-        { href: "/admin/support", label: "Support & Feedback", icon: MessageSquarePlus },
-        { href: "/admin/audit", label: "Audit Log", icon: ClipboardList },
+        { href: "/admin", label: t("navAdminOverview"), icon: BarChart3 },
+        { href: "/admin/logs", label: t("navAdminLogs"), icon: MapPin },
+        { href: "/admin/users", label: t("navAdminUsers"), icon: Users },
+        { href: "/admin/advice", label: t("navAdminAdvice"), icon: BookOpen },
+        { href: "/admin/support", label: t("navAdminSupport"), icon: MessageSquarePlus },
+        { href: "/admin/audit", label: t("navAdminAudit"), icon: ClipboardList },
       ],
     },
   ];
@@ -338,14 +338,14 @@ export function AppHeader() {
           <div>
             <div className="flex items-center justify-between px-3 pb-1.5">
               <span className="text-[10px] font-bold uppercase tracking-wider text-forest-100/60">
-                History
+                {t("navHistory")}
               </span>
               <Link
                 href="/farmer/history"
                 onClick={() => setMobileOpen(false)}
                 className="text-[11px] font-semibold text-forest-100 hover:text-white"
               >
-                View all
+                {t("viewAll")}
               </Link>
             </div>
             <div className="space-y-1">
@@ -360,7 +360,7 @@ export function AppHeader() {
                   }`}
                 >
                   <History className="h-3.5 w-3.5" />
-                  No scans yet
+                  {t("noScansYet")}
                 </Link>
               ) : (
                 recentHistory.map((scan) => (
@@ -399,7 +399,7 @@ export function AppHeader() {
                     className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     <AlertCircle className="h-4 w-4 text-rose-600" />
-                    Report Issues
+                    {t("reportIssues")}
                   </button>
                   <button
                     type="button"
@@ -410,7 +410,7 @@ export function AppHeader() {
                     className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     <MessageSquarePlus className="h-4 w-4 text-amber-600" />
-                    Feedback
+                    {t("feedback")}
                   </button>
                 </>
               )}
@@ -423,7 +423,7 @@ export function AppHeader() {
                 className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Settings className="h-4 w-4 text-forest-600" />
-                Profile &amp; Settings
+                {t("profileSettings")}
               </Link>
               <div className="my-1 border-t border-slate-100" />
               <button
@@ -462,9 +462,9 @@ export function AppHeader() {
 
   const pageTitle =
     pathname === "/farmer/history"
-      ? "Scan History"
+      ? t("navHistory")
       : pathname === "/profile"
-        ? "Profile & Settings"
+        ? t("profileSettings")
         : navGroups.flatMap((g) => g.items).find((item) => item.href === pathname)?.label ?? t("appTitle");
 
   return (
@@ -516,7 +516,7 @@ export function AppHeader() {
             <div>
               <h1 className="text-base font-bold tracking-tight text-slate-900">{pageTitle}</h1>
               <p className="hidden text-xs text-slate-500 sm:block">
-                {user ? `Hello, ${user.name.split(" ")[0]} · ${t("appSubtitle")}` : t("appSubtitle")}
+                {user ? `${t("hello")}, ${user.name.split(" ")[0]} · ${t("appSubtitle")}` : t("appSubtitle")}
               </p>
             </div>
           </div>
@@ -573,21 +573,21 @@ export function AppHeader() {
               {notifOpen && (
                 <div className="fixed inset-x-3 top-16 z-40 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-80">
                   <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
-                    <span className="text-xs font-bold text-slate-900">Notifications</span>
+                    <span className="text-xs font-bold text-slate-900">{t("notifications")}</span>
                     {unreadCount > 0 && (
                       <button
                         type="button"
                         onClick={() => void handleMarkAllRead()}
                         className="text-[11px] font-semibold text-forest-700 hover:underline"
                       >
-                        Mark all read
+                        {t("markAllRead")}
                       </button>
                     )}
                   </div>
                   <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
                     {notifications.length === 0 ? (
                       <p className="px-4 py-6 text-center text-xs text-slate-500">
-                        No notifications yet.
+                        {t("noNotifications")}
                       </p>
                     ) : (
                       notifications.map((item) => (
@@ -623,22 +623,22 @@ export function AppHeader() {
         >
           {(user.role === "farmer"
             ? [
-                { href: "/farmer", label: "New", icon: PlusCircle },
-                { href: "/farmer/guide", label: "Guide", icon: BookOpen },
-                { href: "/farmer/map", label: "Map", icon: MapPin },
-                { href: "/farmer/history", label: "History", icon: History },
+                { href: "/farmer", label: t("navNew"), icon: PlusCircle },
+                { href: "/farmer/guide", label: t("navGuide"), icon: BookOpen },
+                { href: "/farmer/map", label: t("navAnalyticalMap"), icon: MapPin },
+                { href: "/farmer/history", label: t("navHistory"), icon: History },
               ]
             : user.role === "agronomist"
               ? [
-                  { href: "/agronomist", label: "Queue", icon: Stethoscope },
-                  { href: "/agronomist/map", label: "Map", icon: MapPin },
-                  { href: "/profile", label: "Profile", icon: Settings },
+                  { href: "/agronomist", label: t("navReviewQueue"), icon: Stethoscope },
+                  { href: "/agronomist/map", label: t("navRegionalMap"), icon: MapPin },
+                  { href: "/profile", label: t("profileSettings"), icon: Settings },
                 ]
               : [
-                  { href: "/admin", label: "Overview", icon: BarChart3 },
-                  { href: "/admin/logs", label: "Logs", icon: MapPin },
-                  { href: "/admin/users", label: "Users", icon: Users },
-                  { href: "/admin/audit", label: "Audit", icon: ClipboardList },
+                  { href: "/admin", label: t("navAdminOverview"), icon: BarChart3 },
+                  { href: "/admin/logs", label: t("navAdminLogs"), icon: MapPin },
+                  { href: "/admin/users", label: t("navAdminUsers"), icon: Users },
+                  { href: "/admin/audit", label: t("navAdminAudit"), icon: ClipboardList },
                 ]
           ).map((item) => {
             const Icon = item.icon;

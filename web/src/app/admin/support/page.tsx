@@ -8,7 +8,7 @@ import { fetchAdminSupport } from "@/lib/api";
 import type { SupportMessage } from "@/lib/types";
 
 export default function AdminSupportPage() {
-  const { showToast } = useAppContext();
+  const { t, showToast } = useAppContext();
   const [items, setItems] = useState<SupportMessage[]>([]);
   const [kindFilter, setKindFilter] = useState<"all" | "issue" | "feedback">("all");
   const [loading, setLoading] = useState(true);
@@ -35,7 +35,7 @@ export default function AdminSupportPage() {
       <section className="glass-card rounded-3xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Support &amp; Feedback Inbox</h2>
+            <h2 className="text-base font-bold text-slate-900">{t("supportInboxTitle")}</h2>
             <p className="text-xs text-slate-500">
               Issue reports and feedback submitted by Farmers and Agronomists.
             </p>
