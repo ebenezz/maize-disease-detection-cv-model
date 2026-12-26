@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Edit3, Eye, ImageOff, MapPin, Megaphone, RotateCcw, Search, Stethoscope, X, ZoomIn } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
 import { CustomSelect } from "@/components/CustomSelect";
+import { DataTable, type DataTableColumn } from "@/components/DataTable";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { RoleGuard } from "@/components/RoleGuard";
 import { fetchReviewQueue, sendFieldAdvisory, submitReviewAction } from "@/lib/api";
@@ -123,6 +124,89 @@ export default function AgronomistPage() {
     })
     .sort((a, b) => (sortBy === "lowest_conf" ? a.confidence - b.confidence : b.id - a.id));
 
+  const columns: Array<DataTableColumn<ScanLog>> = [
+    {
+      key: "scan",
+      header: "Scan",
+      render: (log) => (
+        <div className="flex items-center gap-2.5">
+          {log.image_data_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={log.image_data_url}
+              alt={`Scan ${log.id}`}
+              className="h-10 w-10 rounded-xl border border-slate-200 object-cover"
+            />
+          ) : (
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-slate-400">
+              <ImageOff className="h-4 w-4" />
+            </div>
+          )}
+          <span className="font-semibold text-slate-900">#{log.id}</span>
+        </div>
+      ),
+    },
+    {
+      key: "farmer",
+      header: "Farmer / Plot",
+      render: (log) => (
+        <div>
+          <div className="font-medium text-slate-900">{log.farmer_name}</div>
+          {log.plot_name && <div className="text-xs text-slate-500">{log.plot_name}</div>}
+        </div>
+      ),
+    },
+    {
+      key: "prediction",
+      header: "AI Prediction",
+      render: (log) => (
+        <div>
+          <div className="font-semibold text-forest-700">{log.verified_label ?? log.disease}</div>
+          <div className="text-xs text-slate-500">{log.confidence_pct}% confidence</div>
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (log) => (
+        <span
+          className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+            log.review_status === "pending_review"
+              ? "bg-amber-100 text-amber-800"
+              : log.review_status === "retake_requested"
+                ? "bg-rose-100 text-rose-700"
+                : log.review_status === "overridden"
+                  ? "bg-amber-100 text-amber-900"
+                  : "bg-forest-100 text-forest-700"
+          }`}
+        >
+          {log.review_status.replaceAll("_", " ")}
+        </span>
+      ),
+    },
+    {
+      key: "captured",
+      header: "Captured",
+      render: (log) => <span className="text-xs text-slate-500">{new Date(log.timestamp).toLocaleString()}</span>,
+    },
+    {
+      key: "action",
+      header: "Action",
+      align: "right",
+      render: (log) => (
+        <button
+          type="button"
+          onClick={() => openDetails(log)}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-forest-600 hover:bg-forest-50 hover:text-forest-700"
+        >
+          <Eye className="h-3.5 w-3.5" />
+          Details
+        </button>
+      ),
+    },
+  ];
+
   return (
     <RoleGuard allowedRoles={["agronomist"]}>
       <section className="glass-card rounded-3xl p-6 sm:p-8">
@@ -216,100 +300,16 @@ export default function AgronomistPage() {
           />
         </div>
 
-        {/* Clean Table */}
-        <div className="mt-5 overflow-x-auto">
-          <table className="w-full min-w-[720px] border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-                <th className="py-3 pr-4">Scan</th>
-                <th className="py-3 pr-4">Farmer / Plot</th>
-                <th className="py-3 pr-4">AI Prediction</th>
-                <th className="py-3 pr-4">Status</th>
-                <th className="py-3 pr-4">Captured</th>
-                <th className="py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-500">
-                    Loading review queue...
-                  </td>
-                </tr>
-              ) : filteredItems.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-500">
-                    No scans match the selected filters.
-                  </td>
-                </tr>
-              ) : (
-                filteredItems.map((log) => (
-                  <tr key={log.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 pr-4">
-                      <div className="flex items-center gap-2.5">
-                        {log.image_data_url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={log.image_data_url}
-                            alt={`Scan ${log.id}`}
-                            className="h-10 w-10 rounded-lg border border-slate-200 object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 text-slate-400">
-                            <ImageOff className="h-4 w-4" />
-                          </div>
-                        )}
-                        <span className="font-semibold text-slate-900">#{log.id}</span>
-                      </div>
-                    </td>
-
-                    <td className="py-3 pr-4">
-                      <div className="font-medium text-slate-900">{log.farmer_name}</div>
-                      {log.plot_name && <div className="text-xs text-slate-500">{log.plot_name}</div>}
-                    </td>
-
-                    <td className="py-3 pr-4">
-                      <div className="font-semibold text-forest-700">
-                        {log.verified_label ?? log.disease}
-                      </div>
-                      <div className="text-xs text-slate-500">{log.confidence_pct}% confidence</div>
-                    </td>
-
-                    <td className="py-3 pr-4">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                          log.review_status === "pending_review"
-                            ? "bg-amber-100 text-amber-800"
-                            : log.review_status === "retake_requested"
-                              ? "bg-rose-100 text-rose-700"
-                              : log.review_status === "overridden"
-                                ? "bg-amber-100 text-amber-900"
-                                : "bg-forest-100 text-forest-700"
-                        }`}
-                      >
-                        {log.review_status.replaceAll("_", " ")}
-                      </span>
-                    </td>
-
-                    <td className="py-3 pr-4 text-xs text-slate-500">
-                      {new Date(log.timestamp).toLocaleString()}
-                    </td>
-
-                    <td className="py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => openDetails(log)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-forest-600 hover:bg-forest-50 hover:text-forest-700"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        Details
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+        {/* Clean DataTable */}
+        <div className="mt-5">
+          <DataTable
+            columns={columns}
+            rows={filteredItems}
+            rowKey={(log) => log.id}
+            loading={loading}
+            loadingMessage="Loading review queue..."
+            emptyMessage="No scans match the selected filters."
+          />
         </div>
       </section>
 

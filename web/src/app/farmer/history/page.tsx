@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell, Camera, Download, History, Printer, Search, Trash2 } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CustomSelect } from "@/components/CustomSelect";
 import { FieldMap } from "@/components/FieldMap";
 import { ImageLightbox } from "@/components/ImageLightbox";
@@ -56,6 +57,8 @@ export default function FarmerHistoryPage() {
   const [expertOnly, setExpertOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const [deleteLogId, setDeleteLogId] = useState<number | null>(null);
+  const [confirmExportOpen, setConfirmExportOpen] = useState(false);
   const [lightbox, setLightbox] = useState<{ src: string; caption: string } | null>(null);
 
   const loadHistory = useCallback(async () => {
@@ -192,7 +195,7 @@ export default function FarmerHistoryPage() {
             <div className="print:hidden flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => downloadFarmerCsv(displayedLogs)}
+                onClick={() => setConfirmExportOpen(true)}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Download className="h-3.5 w-3.5" />
@@ -330,7 +333,7 @@ export default function FarmerHistoryPage() {
                           {entry.id > 0 && (
                             <button
                               type="button"
-                              onClick={() => void handleDelete(entry.id)}
+                              onClick={() => setDeleteLogId(entry.id)}
                               aria-label="Delete scan"
                               className="print:hidden rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                             >
@@ -403,6 +406,31 @@ export default function FarmerHistoryPage() {
         src={lightbox?.src ?? null}
         caption={lightbox?.caption}
         onClose={() => setLightbox(null)}
+      />
+      <ConfirmDialog
+        open={deleteLogId !== null}
+        title="Delete Scan?"
+        message="Are you sure you want to remove this scan from your interaction history?"
+        confirmLabel="Delete"
+        danger
+        onCancel={() => setDeleteLogId(null)}
+        onConfirm={() => {
+          const id = deleteLogId;
+          setDeleteLogId(null);
+          if (id !== null) void handleDelete(id);
+        }}
+      />
+      <ConfirmDialog
+        open={confirmExportOpen}
+        title="Download Farm Report (CSV)?"
+        message={`Export ${displayedLogs.length} scan record(s) from your farm history as CSV?`}
+        confirmLabel="Download CSV"
+        onCancel={() => setConfirmExportOpen(false)}
+        onConfirm={() => {
+          setConfirmExportOpen(false);
+          downloadFarmerCsv(displayedLogs);
+          showToast("Downloaded farm report CSV.", "success");
+        }}
       />
     </RoleGuard>
   );

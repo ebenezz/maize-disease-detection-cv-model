@@ -5,6 +5,7 @@ import { KeyRound, Plus, Search, Shield, Trash2, UserCheck, Users, X } from "luc
 import { useAppContext } from "@/components/AppProvider";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CustomSelect } from "@/components/CustomSelect";
+import { DataTable, type DataTableColumn } from "@/components/DataTable";
 import { RoleGuard } from "@/components/RoleGuard";
 import {
   adminResetUserPassword,
@@ -145,6 +146,115 @@ export default function AdminUsersPage() {
   const agroCount = users.filter((u) => u.role === "agronomist").length;
   const activeCount = users.filter((u) => u.is_active ?? true).length;
 
+  const columns: Array<DataTableColumn<User>> = [
+    {
+      key: "user",
+      header: "User",
+      render: (u) => {
+        const isSelf = currentUser?.id === u.id;
+        return (
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-forest-100 text-xs font-bold uppercase text-forest-700">
+              {u.name.slice(0, 2)}
+            </div>
+            <div>
+              <div className="font-semibold text-slate-900">
+                {u.name}
+                {isSelf && (
+                  <span className="ml-2 rounded-full bg-forest-100 px-2 py-0.5 text-[10px] font-bold uppercase text-forest-700">
+                    You
+                  </span>
+                )}
+              </div>
+              <div className="text-xs text-slate-500">{u.email}</div>
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: "role",
+      header: "Role",
+      render: (u) => (
+        <CustomSelect
+          ariaLabel={`Role for ${u.email}`}
+          compact
+          disabled={currentUser?.id === u.id}
+          value={u.role}
+          onChange={(val) => void handleRoleChange(u.id, val as Role)}
+          className="w-36"
+          options={[
+            { value: "farmer", label: "Farmer" },
+            { value: "agronomist", label: "Agronomist" },
+            { value: "super_admin", label: "Super Admin" },
+          ]}
+        />
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (u) => {
+        const active = u.is_active ?? true;
+        return (
+          <span
+            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+              active ? "bg-forest-100 text-forest-700" : "bg-rose-100 text-rose-700"
+            }`}
+          >
+            {active ? "Active" : "Disabled"}
+          </span>
+        );
+      },
+    },
+    {
+      key: "created",
+      header: "Created",
+      render: (u) => <span className="text-xs text-slate-500">{new Date(u.created_at).toLocaleDateString()}</span>,
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      align: "right",
+      render: (u) => {
+        const isSelf = currentUser?.id === u.id;
+        const active = u.is_active ?? true;
+        return (
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setResetTarget(u);
+                setTempPassword("");
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              Reset PW
+            </button>
+            <button
+              type="button"
+              disabled={isSelf}
+              onClick={() => void handleToggleActive(u)}
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            >
+              {active ? "Disable" : "Enable"}
+            </button>
+            <button
+              type="button"
+              disabled={isSelf}
+              onClick={() => setDeleteTarget(u)}
+              aria-label={`Delete ${u.email}`}
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        );
+      },
+    },
+  ];
+
   return (
     <RoleGuard allowedRoles={["super_admin"]}>
       <div className="space-y-7">
@@ -234,124 +344,16 @@ export default function AdminUsersPage() {
             />
           </div>
 
-          {/* Clean Table */}
-          <div className="mt-5 overflow-x-auto">
-            <table className="w-full min-w-[720px] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-                  <th className="py-3 pr-4">User</th>
-                  <th className="py-3 pr-4">Role</th>
-                  <th className="py-3 pr-4">Status</th>
-                  <th className="py-3 pr-4">Created</th>
-                  <th className="py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {loading ? (
-                  <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-500">
-                      Loading users...
-                    </td>
-                  </tr>
-                ) : filteredUsers.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-500">
-                      No users match your filters.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredUsers.map((u) => {
-                    const isSelf = currentUser?.id === u.id;
-                    const active = u.is_active ?? true;
-                    return (
-                      <tr key={u.id} className="hover:bg-slate-50/70">
-                        <td className="py-3 pr-4">
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-forest-100 text-xs font-bold uppercase text-forest-700">
-                              {u.name.slice(0, 2)}
-                            </div>
-                            <div>
-                              <div className="font-semibold text-slate-900">
-                                {u.name}
-                                {isSelf && (
-                                  <span className="ml-2 rounded-full bg-forest-100 px-2 py-0.5 text-[10px] font-bold uppercase text-forest-700">
-                                    You
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-xs text-slate-500">{u.email}</div>
-                            </div>
-                          </div>
-                        </td>
-
-                        <td className="py-3 pr-4">
-                          <CustomSelect
-                            ariaLabel={`Role for ${u.email}`}
-                            compact
-                            disabled={isSelf}
-                            value={u.role}
-                            onChange={(val) => void handleRoleChange(u.id, val as Role)}
-                            className="w-36"
-                            options={[
-                              { value: "farmer", label: "Farmer" },
-                              { value: "agronomist", label: "Agronomist" },
-                              { value: "super_admin", label: "Super Admin" },
-                            ]}
-                          />
-                        </td>
-
-                        <td className="py-3 pr-4">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                              active ? "bg-forest-100 text-forest-700" : "bg-rose-100 text-rose-700"
-                            }`}
-                          >
-                            {active ? "Active" : "Disabled"}
-                          </span>
-                        </td>
-
-                        <td className="py-3 pr-4 text-xs text-slate-500">
-                          {new Date(u.created_at).toLocaleDateString()}
-                        </td>
-
-                        <td className="py-3 text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setResetTarget(u);
-                                setTempPassword("");
-                              }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                            >
-                              <KeyRound className="h-3.5 w-3.5" />
-                              Reset PW
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isSelf}
-                              onClick={() => void handleToggleActive(u)}
-                              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-                            >
-                              {active ? "Disable" : "Enable"}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isSelf}
-                              onClick={() => setDeleteTarget(u)}
-                              aria-label={`Delete ${u.email}`}
-                              className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+          {/* Clean DataTable */}
+          <div className="mt-5">
+            <DataTable
+              columns={columns}
+              rows={filteredUsers}
+              rowKey={(u) => u.id}
+              loading={loading}
+              loadingMessage="Loading users..."
+              emptyMessage="No users match your filters."
+            />
           </div>
         </section>
       </div>

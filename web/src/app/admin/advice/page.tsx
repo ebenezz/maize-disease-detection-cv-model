@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { BookOpen, CheckCircle2, Eye, Plus, Save, Trash2, X } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
+import { DataTable, type DataTableColumn } from "@/components/DataTable";
 import { RoleGuard } from "@/components/RoleGuard";
 import { fetchAdviceMap, updateAdviceEntry } from "@/lib/api";
 import type { AdviceEntry, Severity } from "@/lib/types";
@@ -97,6 +98,74 @@ export default function AdminAdvicePage() {
 
   const diseaseKeys = Object.keys(adviceMap);
 
+  const columns: Array<DataTableColumn<string>> = [
+    {
+      key: "condition",
+      header: "Condition",
+      render: (key) => <span className="font-semibold text-slate-900">{adviceMap[key].display_name}</span>,
+    },
+    {
+      key: "severity",
+      header: "Severity",
+      render: (key) => {
+        const entry = adviceMap[key];
+        return (
+          <span
+            className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
+              entry.severity === "high"
+                ? "bg-rose-100 text-rose-700"
+                : entry.severity === "moderate"
+                  ? "bg-amber-100 text-amber-800"
+                  : "bg-forest-100 text-forest-700"
+            }`}
+          >
+            {entry.severity}
+          </span>
+        );
+      },
+    },
+    {
+      key: "summary",
+      header: "Summary",
+      className: "max-w-xs",
+      render: (key) => <p className="line-clamp-2 text-xs text-slate-600">{adviceMap[key].summary}</p>,
+    },
+    {
+      key: "symptoms",
+      header: "Symptoms",
+      render: (key) => <span className="text-xs font-medium text-slate-700">{adviceMap[key].symptoms.length}</span>,
+    },
+    {
+      key: "steps",
+      header: "Steps",
+      render: (key) => <span className="text-xs font-medium text-slate-700">{adviceMap[key].treatment.length}</span>,
+    },
+    {
+      key: "updated",
+      header: "Last Updated",
+      render: (key) => (
+        <span className="text-xs text-slate-500">
+          {adviceMap[key].updated_at ? new Date(adviceMap[key].updated_at!).toLocaleDateString() : "—"}
+        </span>
+      ),
+    },
+    {
+      key: "action",
+      header: "Action",
+      align: "right",
+      render: (key) => (
+        <button
+          type="button"
+          onClick={() => openDetails(key)}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-forest-600 hover:bg-forest-50 hover:text-forest-700"
+        >
+          <Eye className="h-3.5 w-3.5" />
+          Details
+        </button>
+      ),
+    },
+  ];
+
   return (
     <RoleGuard allowedRoles={["super_admin"]}>
       <section className="glass-card rounded-3xl p-6 sm:p-8">
@@ -114,79 +183,15 @@ export default function AdminAdvicePage() {
           </div>
         </div>
 
-        <div className="mt-5 overflow-x-auto">
-          <table className="w-full min-w-[720px] border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-                <th className="py-3 pr-4">Condition</th>
-                <th className="py-3 pr-4">Severity</th>
-                <th className="py-3 pr-4">Summary</th>
-                <th className="py-3 pr-4">Symptoms</th>
-                <th className="py-3 pr-4">Steps</th>
-                <th className="py-3 pr-4">Last Updated</th>
-                <th className="py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-500">
-                    Loading treatment catalog...
-                  </td>
-                </tr>
-              ) : diseaseKeys.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-500">
-                    No treatment advice entries found.
-                  </td>
-                </tr>
-              ) : (
-                diseaseKeys.map((key) => {
-                  const entry = adviceMap[key];
-                  return (
-                    <tr key={key} className="hover:bg-slate-50/70">
-                      <td className="py-3.5 pr-4 font-semibold text-slate-900">{entry.display_name}</td>
-                      <td className="py-3.5 pr-4">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
-                            entry.severity === "high"
-                              ? "bg-rose-100 text-rose-700"
-                              : entry.severity === "moderate"
-                                ? "bg-amber-100 text-amber-800"
-                                : "bg-forest-100 text-forest-700"
-                          }`}
-                        >
-                          {entry.severity}
-                        </span>
-                      </td>
-                      <td className="max-w-xs py-3.5 pr-4 text-xs text-slate-600">
-                        <p className="line-clamp-2">{entry.summary}</p>
-                      </td>
-                      <td className="py-3.5 pr-4 text-xs font-medium text-slate-700">
-                        {entry.symptoms.length}
-                      </td>
-                      <td className="py-3.5 pr-4 text-xs font-medium text-slate-700">
-                        {entry.treatment.length}
-                      </td>
-                      <td className="py-3.5 pr-4 text-xs text-slate-500">
-                        {entry.updated_at ? new Date(entry.updated_at).toLocaleDateString() : "—"}
-                      </td>
-                      <td className="py-3.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => openDetails(key)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-forest-600 hover:bg-forest-50 hover:text-forest-700"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          Details
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+        <div className="mt-5">
+          <DataTable
+            columns={columns}
+            rows={diseaseKeys}
+            rowKey={(key) => key}
+            loading={loading}
+            loadingMessage="Loading treatment catalog..."
+            emptyMessage="No treatment advice entries found."
+          />
         </div>
       </section>
 

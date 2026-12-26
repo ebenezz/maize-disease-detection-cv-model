@@ -38,6 +38,7 @@ import {
 import { LANGUAGE_LABELS, type LanguageCode } from "@/lib/i18n";
 import type { NotificationItem, Role, ScanLog } from "@/lib/types";
 import { useAppContext } from "./AppProvider";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { CustomSelect } from "./CustomSelect";
 
 interface NavGroup {
@@ -77,6 +78,7 @@ export function AppHeader() {
   const [supportSubject, setSupportSubject] = useState("");
   const [supportMessage, setSupportMessage] = useState("");
   const [sendingSupport, setSendingSupport] = useState(false);
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
 
   const loadSidebarData = useCallback(async () => {
     if (!user || !navigator.onLine) return;
@@ -98,6 +100,11 @@ export function AppHeader() {
 
   const handleLogout = () => {
     setUserMenuOpen(false);
+    setConfirmLogoutOpen(true);
+  };
+
+  const confirmLogout = () => {
+    setConfirmLogoutOpen(false);
     logout();
     router.push("/login");
   };
@@ -705,6 +712,16 @@ export function AppHeader() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmLogoutOpen}
+        title="Sign Out?"
+        message="Are you sure you want to sign out of your account?"
+        confirmLabel="Sign Out"
+        danger
+        onCancel={() => setConfirmLogoutOpen(false)}
+        onConfirm={confirmLogout}
+      />
     </>
   );
 }

@@ -16,6 +16,7 @@ import {
   ScanLine,
 } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CustomSlider } from "@/components/CustomSlider";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { RoleGuard } from "@/components/RoleGuard";
@@ -37,6 +38,7 @@ export default function AdminOverviewPage() {
   const [thresholdPct, setThresholdPct] = useState(65);
   const [savingThreshold, setSavingThreshold] = useState(false);
   const [confusionMatrixUrl, setConfusionMatrixUrl] = useState<string | null>(null);
+  const [confirmRetrainOpen, setConfirmRetrainOpen] = useState(false);
   const [lightbox, setLightbox] = useState<{ src: string; caption: string } | null>(null);
 
   const loadOverview = useCallback(async () => {
@@ -291,7 +293,7 @@ export default function AdminOverviewPage() {
               </div>
               <button
                 type="button"
-                onClick={() => void handleRetrainingExport()}
+                onClick={() => setConfirmRetrainOpen(true)}
                 className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Download className="h-3.5 w-3.5" />
@@ -462,6 +464,17 @@ export default function AdminOverviewPage() {
         src={lightbox?.src ?? null}
         caption={lightbox?.caption}
         onClose={() => setLightbox(null)}
+      />
+      <ConfirmDialog
+        open={confirmRetrainOpen}
+        title="Export Verified Retraining Dataset?"
+        message="This will package all Agronomist-verified and overridden leaf images with manifest.json into a downloadable ZIP archive."
+        confirmLabel="Download ZIP"
+        onCancel={() => setConfirmRetrainOpen(false)}
+        onConfirm={() => {
+          setConfirmRetrainOpen(false);
+          void handleRetrainingExport();
+        }}
       />
     </RoleGuard>
   );

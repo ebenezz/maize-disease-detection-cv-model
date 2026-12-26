@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Download, MapPin, Search } from "lucide-react";
 import { AnalyticsCharts } from "@/components/AnalyticsCharts";
 import { useAppContext } from "@/components/AppProvider";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CustomSelect } from "@/components/CustomSelect";
 import { FieldMap } from "@/components/FieldMap";
 import { RoleGuard } from "@/components/RoleGuard";
@@ -17,6 +18,7 @@ export default function AgronomistRegionalMapPage() {
   const [diseaseFilter, setDiseaseFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [pendingExport, setPendingExport] = useState<"csv" | "json" | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -113,7 +115,7 @@ export default function AgronomistRegionalMapPage() {
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => void downloadExportFile("csv", diseaseFilter)}
+                onClick={() => setPendingExport("csv")}
                 className="inline-flex items-center gap-1 rounded-xl bg-forest-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-forest-700"
               >
                 <Download className="h-3.5 w-3.5" />
@@ -121,7 +123,7 @@ export default function AgronomistRegionalMapPage() {
               </button>
               <button
                 type="button"
-                onClick={() => void downloadExportFile("json", diseaseFilter)}
+                onClick={() => setPendingExport("json")}
                 className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Download className="h-3.5 w-3.5" />
@@ -176,6 +178,22 @@ export default function AgronomistRegionalMapPage() {
           </div>
         </section>
       </div>
+      <ConfirmDialog
+        open={Boolean(pendingExport)}
+        title={`Export Regional Report (${pendingExport?.toUpperCase() ?? ""})?`}
+        message={`Download ${logs.length} field scan record(s) as ${pendingExport?.toUpperCase() ?? ""}?`}
+        confirmLabel="Download"
+        onCancel={() => setPendingExport(null)}
+        onConfirm={() => {
+          const fmt = pendingExport;
+          setPendingExport(null);
+          if (fmt) {
+            void downloadExportFile(fmt, diseaseFilter).then(() =>
+              showToast(`Exported ${fmt.toUpperCase()} report.`, "success")
+            );
+          }
+        }}
+      />
     </RoleGuard>
   );
 }

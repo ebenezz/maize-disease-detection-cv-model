@@ -53,5 +53,5 @@ export function FieldMapClient({ logs }: { logs: ScanLog[] }) {
     }
   }, [logs]);
 
-  return <div ref={containerRef} className="h-60 w-full rounded-xl border border-slate-200 sm:h-72 lg:h-80" />;
+  return <div ref={containerRef} className="h-72 w-full rounded-2xl border border-slate-200/80 sm:h-80 lg:h-[420px]" />;
 }

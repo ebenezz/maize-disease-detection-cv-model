@@ -1,29 +1,39 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Download, Printer, Search, ShieldCheck, Trash2 } from "lucide-react";
+import { Columns2, Download, Map as MapIcon, Printer, Search, ShieldCheck, Table as TableIcon, Trash2 } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CustomDatePicker } from "@/components/CustomDatePicker";
 import { CustomSelect } from "@/components/CustomSelect";
+import { DataTable, type DataTableColumn } from "@/components/DataTable";
 import { FieldMap } from "@/components/FieldMap";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { RoleGuard } from "@/components/RoleGuard";
 import { clearAllLogs, deleteScanLog, downloadExportFile, fetchLogs } from "@/lib/api";
 import type { ScanLog } from "@/lib/types";
 
+type ConfirmAction =
+  | { type: "delete_one"; id: number }
+  | { type: "clear_all" }
+  | { type: "export"; format: "csv" | "json" }
+  | null;
+
 export default function AdminLogsPage() {
   const { showToast } = useAppContext();
   const [logs, setLogs] = useState<ScanLog[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [viewMode, setViewMode] = useState<"split" | "map" | "table">("split");
   const [diseaseFilter, setDiseaseFilter] = useState("all");
   const [uncertainFilter, setUncertainFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
   const [lightbox, setLightbox] = useState<{ src: string; caption: string } | null>(null);
 
   const loadLogs = useCallback(async () => {
+    setLoading(true);
     try {
       const rows = await fetchLogs({
         disease: diseaseFilter,
@@ -35,6 +45,8 @@ export default function AdminLogsPage() {
       setLogs(rows);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Failed to load field logs", "error");
+    } finally {
+      setLoading(false);
     }
   }, [diseaseFilter, uncertainFilter, searchQuery, startDate, endDate, showToast]);
 
@@ -42,32 +54,182 @@ export default function AdminLogsPage() {
     void loadLogs();
   }, [loadLogs]);
 
+  const handleConfirm = async () => {
+    if (!confirmAction) return;
+    const action = confirmAction;
+    setConfirmAction(null);
+    try {
+      if (action.type === "delete_one") {
+        await deleteScanLog(action.id);
+        showToast(`Deleted scan #${action.id}.`, "info");
+        await loadLogs();
+      } else if (action.type === "clear_all") {
+        await clearAllLogs();
+        showToast("All field logs cleared.", "info");
+        await loadLogs();
+      } else if (action.type === "export") {
+        await downloadExportFile(action.format, diseaseFilter);
+        showToast(`Exported field logs (${action.format.toUpperCase()}).`, "success");
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Action failed", "error");
+    }
+  };
+
+  const columns: Array<DataTableColumn<ScanLog>> = [
+    {
+      key: "id",
+      header: "Scan",
+      render: (row) => (
+        <div className="flex items-center gap-2.5">
+          {row.image_data_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={row.image_data_url}
+              alt={`Scan ${row.id}`}
+              onClick={() =>
+                setLightbox({
+                  src: row.image_data_url!,
+                  caption: `Scan #${row.id} · ${row.verified_label ?? row.disease} (${row.confidence_pct}%)`,
+                })
+              }
+              className="h-10 w-10 cursor-pointer rounded-xl border border-slate-200 object-cover transition hover:opacity-85"
+            />
+          ) : (
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-xs text-slate-400">
+              —
+            </span>
+          )}
+          <span className="font-semibold text-slate-900">#{row.id}</span>
+        </div>
+      ),
+    },
+    {
+      key: "farmer",
+      header: "Farmer / Plot",
+      render: (row) => (
+        <div>
+          <div className="font-medium text-slate-900">{row.farmer_name}</div>
+          {row.plot_name && <div className="text-xs text-slate-500">{row.plot_name}</div>}
+        </div>
+      ),
+    },
+    {
+      key: "disease",
+      header: "Condition",
+      render: (row) => (
+        <div>
+          <div className="font-semibold text-forest-700">{row.verified_label ?? row.disease}</div>
+          <div className="text-xs text-slate-500">{row.confidence_pct}% confidence</div>
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (row) => (
+        <span
+          className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+            row.review_status === "pending_review"
+              ? "bg-amber-100 text-amber-800"
+              : row.review_status === "retake_requested"
+                ? "bg-rose-100 text-rose-700"
+                : "bg-forest-100 text-forest-700"
+          }`}
+        >
+          {row.review_status.replaceAll("_", " ")}
+        </span>
+      ),
+    },
+    {
+      key: "coords",
+      header: "Coordinates",
+      render: (row) => (
+        <span className="text-xs text-slate-500">
+          {row.lat.toFixed(4)}, {row.lng.toFixed(4)}
+        </span>
+      ),
+    },
+    {
+      key: "timestamp",
+      header: "Captured",
+      render: (row) => <span className="text-xs text-slate-500">{new Date(row.timestamp).toLocaleString()}</span>,
+    },
+    {
+      key: "action",
+      header: "Action",
+      align: "right",
+      className: "print:hidden",
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => setConfirmAction({ type: "delete_one", id: row.id })}
+          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+          aria-label={`Delete log ${row.id}`}
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      ),
+    },
+  ];
+
   return (
     <RoleGuard allowedRoles={["super_admin"]}>
-      <div className="space-y-5">
+      <div className="space-y-6">
+        {/* Header, Filters & View Switcher */}
         <section className="glass-card rounded-3xl p-6 sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-forest-600" />
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-forest-100 text-forest-700">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
               <div>
-                <h2 className="text-base font-bold text-slate-900">Field Detections &amp; Map</h2>
-                <p className="text-xs text-slate-500">Filter, inspect leaf photos, and export regional field logs.</p>
+                <h2 className="text-lg font-bold text-slate-900">Field Detections &amp; Map</h2>
+                <p className="text-xs text-slate-500">
+                  {logs.length} scan(s) matching filters · switch between Split, Map, or Table view.
+                </p>
               </div>
             </div>
 
             <div className="print:hidden flex flex-wrap items-center gap-2">
+              {/* View Switcher */}
+              <div className="flex rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-semibold">
+                {[
+                  { key: "split" as const, label: "Split", icon: Columns2 },
+                  { key: "map" as const, label: "Map", icon: MapIcon },
+                  { key: "table" as const, label: "Table", icon: TableIcon },
+                ].map((tab) => {
+                  const Icon = tab.icon;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setViewMode(tab.key)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                        viewMode === tab.key
+                          ? "bg-white text-forest-700 shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
               <button
                 type="button"
-                onClick={() => void downloadExportFile("csv", diseaseFilter)}
-                className="inline-flex items-center gap-1 rounded-xl bg-forest-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-forest-700"
+                onClick={() => setConfirmAction({ type: "export", format: "csv" })}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-forest-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-forest-700"
               >
                 <Download className="h-3.5 w-3.5" />
                 Export CSV
               </button>
               <button
                 type="button"
-                onClick={() => void downloadExportFile("json", diseaseFilter)}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                onClick={() => setConfirmAction({ type: "export", format: "json" })}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Download className="h-3.5 w-3.5" />
                 Export JSON
@@ -75,15 +237,15 @@ export default function AdminLogsPage() {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Printer className="h-3.5 w-3.5" />
-                Print Report
+                Print
               </button>
               <button
                 type="button"
-                onClick={() => setConfirmClearOpen(true)}
-                className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                onClick={() => setConfirmAction({ type: "clear_all" })}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
               >
                 Clear All
               </button>
@@ -141,111 +303,81 @@ export default function AdminLogsPage() {
               ]}
             />
           </div>
-
-          <div className="mt-4">
-            <FieldMap logs={logs} />
-          </div>
-
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[680px] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                  <th className="py-2 pr-3">ID</th>
-                  <th className="py-2 pr-3">Leaf</th>
-                  <th className="py-2 pr-3">Farmer</th>
-                  <th className="py-2 pr-3">Disease</th>
-                  <th className="py-2 pr-3">Confidence</th>
-                  <th className="py-2 pr-3">Review Status</th>
-                  <th className="py-2 pr-3">Coordinates</th>
-                  <th className="py-2 pr-3">Timestamp</th>
-                  <th className="print:hidden py-2 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {logs.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="py-6 text-center text-slate-500">
-                      No field detections match the active filter.
-                    </td>
-                  </tr>
-                ) : (
-                  logs.map((row) => (
-                    <tr key={row.id} className="border-b border-slate-100">
-                      <td className="py-2 pr-3 font-medium">#{row.id}</td>
-                      <td className="py-2 pr-3">
-                        {row.image_data_url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={row.image_data_url}
-                            alt={`Scan ${row.id}`}
-                            onClick={() =>
-                              setLightbox({
-                                src: row.image_data_url!,
-                                caption: `Scan #${row.id} · ${row.verified_label ?? row.disease} (${row.confidence_pct}%)`,
-                              })
-                            }
-                            className="h-9 w-9 cursor-pointer rounded-md border border-slate-200 object-cover"
-                          />
-                        ) : (
-                          <span className="text-xs text-slate-400">—</span>
-                        )}
-                      </td>
-                      <td className="py-2 pr-3">{row.farmer_name}</td>
-                      <td className="py-2 pr-3 font-semibold text-forest-700">
-                        {row.verified_label ?? row.disease}
-                      </td>
-                      <td className="py-2 pr-3">{row.confidence_pct}%</td>
-                      <td className="py-2 pr-3">{row.review_status.replace("_", " ")}</td>
-                      <td className="py-2 pr-3 text-xs text-slate-500">
-                        {row.lat.toFixed(4)}, {row.lng.toFixed(4)}
-                      </td>
-                      <td className="py-2 pr-3 text-xs text-slate-500">
-                        {new Date(row.timestamp).toLocaleString()}
-                      </td>
-                      <td className="print:hidden py-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void deleteScanLog(row.id).then(() => {
-                              showToast(`Deleted scan #${row.id}.`, "info");
-                              return loadLogs();
-                            })
-                          }
-                          className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                          aria-label={`Delete log ${row.id}`}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
         </section>
+
+        {/* Map & Table Presentation */}
+        <div className={viewMode === "split" ? "grid gap-6 xl:grid-cols-12" : "space-y-6"}>
+          {viewMode !== "table" && (
+            <section
+              className={`glass-card rounded-3xl p-5 sm:p-6 ${
+                viewMode === "split" ? "xl:col-span-5" : ""
+              }`}
+            >
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-900">Geotagged Field Map</h3>
+                <span className="rounded-full bg-forest-100 px-2.5 py-0.5 text-[11px] font-semibold text-forest-700">
+                  {logs.length} pins
+                </span>
+              </div>
+              <FieldMap logs={logs} />
+            </section>
+          )}
+
+          {viewMode !== "map" && (
+            <section
+              className={`glass-card rounded-3xl p-5 sm:p-6 ${
+                viewMode === "split" ? "xl:col-span-7" : ""
+              }`}
+            >
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-900">Detection Records</h3>
+                <span className="text-xs text-slate-500">Click any leaf thumbnail to inspect</span>
+              </div>
+              <DataTable
+                columns={columns}
+                rows={logs}
+                rowKey={(r) => r.id}
+                loading={loading}
+                loadingMessage="Loading field logs..."
+                emptyMessage="No field detections match the active filter."
+              />
+            </section>
+          )}
+        </div>
       </div>
+
       <ImageLightbox
         src={lightbox?.src ?? null}
         caption={lightbox?.caption}
         onClose={() => setLightbox(null)}
       />
+
       <ConfirmDialog
-        open={confirmClearOpen}
-        title="Clear All Field Logs?"
-        message="This will permanently delete all recorded maize leaf scan logs across all users."
-        confirmLabel="Clear All"
-        danger
-        onCancel={() => setConfirmClearOpen(false)}
-        onConfirm={() => {
-          setConfirmClearOpen(false);
-          void clearAllLogs()
-            .then(() => {
-              showToast("All field logs cleared.", "info");
-              return loadLogs();
-            })
-            .catch((err) => showToast(err instanceof Error ? err.message : "Failed to clear logs", "error"));
-        }}
+        open={Boolean(confirmAction)}
+        title={
+          confirmAction?.type === "clear_all"
+            ? "Clear All Field Logs?"
+            : confirmAction?.type === "delete_one"
+              ? `Delete Scan #${confirmAction.id}?`
+              : `Export Field Logs (${confirmAction?.type === "export" ? confirmAction.format.toUpperCase() : ""})?`
+        }
+        message={
+          confirmAction?.type === "clear_all"
+            ? "This will permanently delete all recorded maize leaf scan logs across all users."
+            : confirmAction?.type === "delete_one"
+              ? "This scan record and its thumbnail will be permanently removed."
+              : `Download ${logs.length} filtered field detection record(s) as ${confirmAction?.type === "export" ? confirmAction.format.toUpperCase() : ""}?`
+        }
+        confirmLabel={
+          confirmAction?.type === "export"
+            ? "Download Export"
+            : confirmAction?.type === "clear_all"
+              ? "Clear All"
+              : "Delete Scan"
+        }
+        danger={confirmAction?.type !== "export"}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => void handleConfirm()}
       />
     </RoleGuard>
   );

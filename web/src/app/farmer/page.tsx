@@ -19,6 +19,7 @@ import {
   Video,
 } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CustomSelect } from "@/components/CustomSelect";
 import { FieldMap } from "@/components/FieldMap";
 import { ImageLightbox } from "@/components/ImageLightbox";
@@ -82,6 +83,7 @@ export default function FarmerPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [logs, setLogs] = useState<ScanLog[]>([]);
   const [offlineLogs, setOfflineLogs] = useState<OfflinePendingLog[]>([]);
+  const [deleteLogId, setDeleteLogId] = useState<number | null>(null);
   const [lightbox, setLightbox] = useState<{ src: string; caption: string } | null>(null);
 
   const [webcamActive, setWebcamActive] = useState(false);
@@ -742,7 +744,7 @@ export default function FarmerPage() {
                         {entry.id > 0 && (
                           <button
                             type="button"
-                            onClick={() => void handleDeleteLog(entry.id)}
+                            onClick={() => setDeleteLogId(entry.id)}
                             aria-label="Delete scan log"
                             className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                           >
@@ -777,6 +779,19 @@ export default function FarmerPage() {
         src={lightbox?.src ?? null}
         caption={lightbox?.caption}
         onClose={() => setLightbox(null)}
+      />
+      <ConfirmDialog
+        open={deleteLogId !== null}
+        title="Delete Scan?"
+        message="Are you sure you want to remove this scan from your history and map?"
+        confirmLabel="Delete"
+        danger
+        onCancel={() => setDeleteLogId(null)}
+        onConfirm={() => {
+          const id = deleteLogId;
+          setDeleteLogId(null);
+          if (id !== null) void handleDeleteLog(id);
+        }}
       />
     </RoleGuard>
   );
