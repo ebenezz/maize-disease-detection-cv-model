@@ -147,9 +147,9 @@ export default function AdminUsersPage() {
 
   return (
     <RoleGuard allowedRoles={["super_admin"]}>
-      <div className="space-y-5">
+      <div className="space-y-7">
         {/* KPI Strip */}
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { label: "Total Users", value: users.length, icon: Users },
             { label: "Farmers", value: farmerCount, icon: UserCheck },
@@ -177,7 +177,7 @@ export default function AdminUsersPage() {
         </section>
 
         {/* Full-Width User Directory Table */}
-        <section className="glass-card rounded-3xl p-6">
+        <section className="glass-card rounded-3xl p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-slate-900">User Directory</h2>

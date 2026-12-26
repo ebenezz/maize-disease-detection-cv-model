@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Download, Printer, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { CustomDatePicker } from "@/components/CustomDatePicker";
 import { CustomSelect } from "@/components/CustomSelect";
 import { FieldMap } from "@/components/FieldMap";
 import { ImageLightbox } from "@/components/ImageLightbox";
@@ -44,7 +45,7 @@ export default function AdminLogsPage() {
   return (
     <RoleGuard allowedRoles={["super_admin"]}>
       <div className="space-y-5">
-        <section className="glass-card rounded-3xl p-6">
+        <section className="glass-card rounded-3xl p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-forest-600" />
@@ -89,31 +90,31 @@ export default function AdminLogsPage() {
             </div>
           </div>
 
-          <div className="print:hidden mt-4 flex flex-wrap items-center gap-2">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+          <div className="print:hidden mt-5 flex flex-wrap items-center gap-3">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
               <input
                 type="text"
                 aria-label="Search logs"
                 placeholder="Search farmer, disease, or notes..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white py-1.5 pl-8 pr-3 text-sm outline-none focus:border-forest-600"
+                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3.5 text-sm outline-none focus:border-forest-600"
               />
             </div>
-            <input
-              type="date"
-              aria-label="Start date"
+            <CustomDatePicker
+              ariaLabel="Start date"
+              placeholder="Start date"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+              onChange={setStartDate}
+              className="w-full sm:w-44"
             />
-            <input
-              type="date"
-              aria-label="End date"
+            <CustomDatePicker
+              ariaLabel="End date"
+              placeholder="End date"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+              onChange={setEndDate}
+              className="w-full sm:w-44"
             />
             <CustomSelect
               ariaLabel="Filter by disease"

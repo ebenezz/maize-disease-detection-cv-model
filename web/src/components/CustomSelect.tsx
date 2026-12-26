@@ -58,8 +58,8 @@ export function CustomSelect<T extends string = string>({
         aria-expanded={open}
         disabled={disabled}
         onClick={() => setOpen((prev) => !prev)}
-        className={`flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white text-left font-medium text-slate-800 shadow-xs transition hover:border-slate-300 focus:border-forest-600 focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 ${
-          compact ? "px-2.5 py-1.5 text-xs" : "px-3 py-2 text-sm"
+        className={`flex w-full items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white text-left font-medium text-slate-800 shadow-xs transition hover:border-slate-300 focus:border-forest-600 focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 ${
+          compact ? "px-3 py-2 text-xs" : "px-3.5 py-2.5 text-sm"
         }`}
       >
         <span className="flex min-w-0 items-center gap-1.5 truncate">
@@ -88,7 +88,7 @@ export function CustomSelect<T extends string = string>({
                   onChange(opt.value);
                   setOpen(false);
                 }}
-                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition ${
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition ${
                   active
                     ? "bg-forest-50 text-forest-700"
                     : "text-slate-700 hover:bg-slate-50"

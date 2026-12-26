@@ -99,7 +99,7 @@ export default function AdminAdvicePage() {
 
   return (
     <RoleGuard allowedRoles={["super_admin"]}>
-      <section className="glass-card rounded-3xl p-6">
+      <section className="glass-card rounded-3xl p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest-100 text-forest-700">

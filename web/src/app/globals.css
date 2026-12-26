@@ -49,6 +49,30 @@ body {
   z-index: 1;
 }
 
+/* Custom sleek botanical scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(45, 106, 79, 0.35) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(45, 106, 79, 0.3);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(45, 106, 79, 0.55);
+}
+
 @media print {
   body {
     background: #ffffff;

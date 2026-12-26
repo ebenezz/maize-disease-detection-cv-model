@@ -16,6 +16,7 @@ import {
   ScanLine,
 } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
+import { CustomSlider } from "@/components/CustomSlider";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { RoleGuard } from "@/components/RoleGuard";
 import {
@@ -99,9 +100,9 @@ export default function AdminOverviewPage() {
 
   return (
     <RoleGuard allowedRoles={["super_admin"]}>
-      <div className="space-y-5">
+      <div className="space-y-7">
         {/* 1. Top Hero Banner (Inspired by Intelligent Eco System reference) */}
-        <section className="relative overflow-hidden rounded-3xl border border-white/80 bg-gradient-to-br from-[#dce6d8] via-[#edf3ea] to-[#cddcc8] p-6 shadow-sm sm:p-8">
+        <section className="relative overflow-hidden rounded-3xl border border-white/80 bg-gradient-to-br from-[#dce6d8] via-[#edf3ea] to-[#cddcc8] p-7 shadow-sm sm:p-9">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div className="max-w-xl space-y-4">
               <div>
@@ -203,34 +204,34 @@ export default function AdminOverviewPage() {
         )}
 
         {/* 2. Middle Row: 3 Compact KPIs + Model Control + Support/Outbreak */}
-        <section className="grid gap-4 lg:grid-cols-12">
+        <section className="grid gap-5 lg:grid-cols-12">
           {/* 3 Compact KPI Cards */}
-          <div className="grid gap-4 sm:grid-cols-3 lg:col-span-6">
-            <div className="glass-card flex flex-col justify-between rounded-3xl p-4">
+          <div className="grid gap-5 sm:grid-cols-3 lg:col-span-6">
+            <div className="glass-card flex flex-col justify-between rounded-3xl p-5 sm:p-6">
               <div className="flex items-center justify-between">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-100 text-amber-700">
-                  <Activity className="h-4 w-4" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+                  <Activity className="h-5 w-5" />
                 </div>
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
                   Detected
                 </span>
               </div>
-              <div className="mt-3">
+              <div className="mt-4">
                 <div className="text-2xl font-bold text-slate-900">{diseasedCount}</div>
                 <div className="text-xs text-slate-500">Diseased Scans</div>
               </div>
             </div>
 
-            <div className="glass-card flex flex-col justify-between rounded-3xl p-4">
+            <div className="glass-card flex flex-col justify-between rounded-3xl p-5 sm:p-6">
               <div className="flex items-center justify-between">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-rose-100 text-rose-700">
-                  <Clock className="h-4 w-4" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-100 text-rose-700">
+                  <Clock className="h-5 w-5" />
                 </div>
-                <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-bold text-rose-700">
                   Queue
                 </span>
               </div>
-              <div className="mt-3">
+              <div className="mt-4">
                 <div className="text-2xl font-bold text-slate-900">
                   {analytics?.pending_review_count ?? 0}
                 </div>
@@ -238,16 +239,16 @@ export default function AdminOverviewPage() {
               </div>
             </div>
 
-            <div className="glass-card flex flex-col justify-between rounded-3xl p-4">
+            <div className="glass-card flex flex-col justify-between rounded-3xl p-5 sm:p-6">
               <div className="flex items-center justify-between">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-forest-100 text-forest-700">
-                  <ScanLine className="h-4 w-4" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-forest-100 text-forest-700">
+                  <ScanLine className="h-5 w-5" />
                 </div>
-                <span className="rounded-full bg-forest-100 px-2 py-0.5 text-[10px] font-bold text-forest-700">
+                <span className="rounded-full bg-forest-100 px-2.5 py-0.5 text-[10px] font-bold text-forest-700">
                   Top
                 </span>
               </div>
-              <div className="mt-3">
+              <div className="mt-4">
                 <div className="truncate text-base font-bold text-slate-900">
                   {analytics?.most_common_disease ?? "—"}
                 </div>
@@ -257,43 +258,41 @@ export default function AdminOverviewPage() {
           </div>
 
           {/* Model Health & Guardrail Card */}
-          <div className="glass-card rounded-3xl p-4 lg:col-span-3">
+          <div className="glass-card rounded-3xl p-5 sm:p-6 lg:col-span-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-900">Model Health</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-forest-100 px-2 py-0.5 text-[10px] font-bold text-forest-700">
+              <span className="text-sm font-bold text-slate-900">Model Health</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-forest-100 px-2.5 py-0.5 text-[11px] font-bold text-forest-700">
                 <CheckCircle2 className="h-3 w-3" /> Active
               </span>
             </div>
-            <div className="mt-3 space-y-2">
+            <div className="mt-4 space-y-3">
               <div className="flex items-center justify-between text-xs text-slate-600">
                 <span>Threshold</span>
                 <span className="font-bold text-forest-700">{thresholdPct}%</span>
               </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="range"
+              <div className="flex items-center gap-2.5">
+                <CustomSlider
+                  ariaLabel="Confidence threshold percentage"
                   min={30}
                   max={95}
                   step={1}
-                  aria-label="Confidence threshold percentage"
                   value={thresholdPct}
-                  onChange={(e) => setThresholdPct(Number(e.target.value))}
-                  className="flex-1 accent-forest-600"
+                  onChange={setThresholdPct}
                 />
                 <button
                   type="button"
                   disabled={savingThreshold}
                   onClick={() => void handleSaveThreshold()}
-                  className="rounded-lg bg-forest-600 p-1.5 text-white hover:bg-forest-700 disabled:opacity-50"
+                  className="rounded-xl bg-forest-600 p-2 text-white hover:bg-forest-700 disabled:opacity-50"
                   title="Save threshold"
                 >
-                  <Save className="h-3.5 w-3.5" />
+                  <Save className="h-4 w-4" />
                 </button>
               </div>
               <button
                 type="button"
                 onClick={() => void handleRetrainingExport()}
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Download className="h-3.5 w-3.5" />
                 Retraining ZIP
@@ -302,7 +301,7 @@ export default function AdminOverviewPage() {
           </div>
 
           {/* Dark Forest Card: Support & Matrix */}
-          <div className="flex flex-col justify-between rounded-3xl bg-forest-800 p-4 text-white shadow-sm lg:col-span-3">
+          <div className="flex flex-col justify-between rounded-3xl bg-forest-800 p-5 sm:p-6 text-white shadow-sm lg:col-span-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold">Support &amp; Matrix</span>
               <Link
@@ -340,9 +339,9 @@ export default function AdminOverviewPage() {
         </section>
 
         {/* 3. Bottom Row: Lollipop Scan Activity + Segmented Disease Breakdown */}
-        <section className="grid gap-5 lg:grid-cols-2">
+        <section className="grid gap-6 lg:grid-cols-2">
           {/* Lollipop / Stem Scan Activity Chart */}
-          <div className="glass-card rounded-3xl p-6">
+          <div className="glass-card rounded-3xl p-6 sm:p-7">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-900">Scan Activity</h3>
@@ -394,7 +393,7 @@ export default function AdminOverviewPage() {
           </div>
 
           {/* Segmented Disease Distribution & Validation Matrix Preview */}
-          <div className="glass-card rounded-3xl p-6">
+          <div className="glass-card rounded-3xl p-6 sm:p-7">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-900">Disease Distribution</h3>
