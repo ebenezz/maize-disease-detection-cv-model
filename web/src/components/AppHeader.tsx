@@ -40,6 +40,7 @@ import type { NotificationItem, Role, ScanLog } from "@/lib/types";
 import { useAppContext } from "./AppProvider";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CustomSelect } from "./CustomSelect";
+import { ProfileSettingsModal } from "./ProfileSettingsModal";
 
 interface NavGroup {
   title: string;
@@ -79,6 +80,7 @@ export function AppHeader() {
   const [supportMessage, setSupportMessage] = useState("");
   const [sendingSupport, setSendingSupport] = useState(false);
   const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   const loadSidebarData = useCallback(async () => {
     if (!user || !navigator.onLine) return;
@@ -233,18 +235,19 @@ export function AppHeader() {
       {/* Bottom Settings, Sign Out & Avatar */}
       {user && (
         <div className="flex flex-col items-center gap-3">
-          <Link
-            href="/profile"
-            title="Profile & Settings"
-            aria-label="Profile & Settings"
+          <button
+            type="button"
+            onClick={() => setProfileModalOpen(true)}
+            title={t("profileSettings")}
+            aria-label={t("profileSettings")}
             className={`flex h-10 w-10 items-center justify-center rounded-xl transition ${
-              pathname === "/profile"
+              profileModalOpen
                 ? "bg-white/15 text-white"
                 : "text-slate-400 hover:bg-white/10 hover:text-white"
             }`}
           >
             <Settings className="h-5 w-5" />
-          </Link>
+          </button>
           <button
             type="button"
             onClick={handleLogout}
@@ -254,13 +257,15 @@ export function AppHeader() {
           >
             <LogOut className="h-5 w-5" />
           </button>
-          <Link
-            href="/profile"
+          <button
+            type="button"
+            onClick={() => setProfileModalOpen(true)}
             title={`${user.name} (${user.role.replace("_", " ")})`}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-forest-600 text-xs font-bold uppercase text-white ring-2 ring-white/20"
+            aria-label={t("profileSettings")}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-forest-600 text-xs font-bold uppercase text-white ring-2 ring-white/20 transition hover:ring-white/40"
           >
             {user.name.slice(0, 2)}
-          </Link>
+          </button>
         </div>
       )}
     </div>
@@ -414,17 +419,18 @@ export function AppHeader() {
                   </button>
                 </>
               )}
-              <Link
-                href="/profile"
+              <button
+                type="button"
                 onClick={() => {
                   setUserMenuOpen(false);
                   setMobileOpen(false);
+                  setProfileModalOpen(true);
                 }}
-                className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Settings className="h-4 w-4 text-forest-600" />
                 {t("profileSettings")}
-              </Link>
+              </button>
               <div className="my-1 border-t border-slate-100" />
               <button
                 type="button"
@@ -463,9 +469,7 @@ export function AppHeader() {
   const pageTitle =
     pathname === "/farmer/history"
       ? t("navHistory")
-      : pathname === "/profile"
-        ? t("profileSettings")
-        : navGroups.flatMap((g) => g.items).find((item) => item.href === pathname)?.label ?? t("appTitle");
+      : navGroups.flatMap((g) => g.items).find((item) => item.href === pathname)?.label ?? t("appTitle");
 
   return (
     <>
@@ -632,7 +636,7 @@ export function AppHeader() {
               ? [
                   { href: "/agronomist", label: t("navReviewQueue"), icon: Stethoscope },
                   { href: "/agronomist/map", label: t("navRegionalMap"), icon: MapPin },
-                  { href: "/profile", label: t("profileSettings"), icon: Settings },
+                  { href: "#settings", label: t("profileSettings"), icon: Settings, isSettings: true },
                 ]
               : [
                   { href: "/admin", label: t("navAdminOverview"), icon: BarChart3 },
@@ -642,6 +646,21 @@ export function AppHeader() {
                 ]
           ).map((item) => {
             const Icon = item.icon;
+            if ("isSettings" in item && item.isSettings) {
+              return (
+                <button
+                  key={item.href}
+                  type="button"
+                  onClick={() => setProfileModalOpen(true)}
+                  className={`flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold ${
+                    profileModalOpen ? "text-forest-700" : "text-slate-500"
+                  }`}
+                >
+                  <Icon className={`h-5 w-5 ${profileModalOpen ? "text-forest-600" : "text-slate-400"}`} />
+                  {item.label}
+                </button>
+              );
+            }
             const active = pathname === item.href;
             return (
               <Link
@@ -721,6 +740,11 @@ export function AppHeader() {
         danger
         onCancel={() => setConfirmLogoutOpen(false)}
         onConfirm={confirmLogout}
+      />
+
+      <ProfileSettingsModal
+        open={profileModalOpen}
+        onClose={() => setProfileModalOpen(false)}
       />
     </>
   );
