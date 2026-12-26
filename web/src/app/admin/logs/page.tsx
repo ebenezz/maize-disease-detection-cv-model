@@ -41,7 +41,7 @@ export default function AdminLogsPage() {
   return (
     <RoleGuard allowedRoles={["super_admin"]}>
       <div className="space-y-5">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="glass-card rounded-3xl p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-forest-600" />

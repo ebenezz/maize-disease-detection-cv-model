@@ -65,16 +65,16 @@ export default function FarmerAnalyticalMapPage() {
   return (
     <RoleGuard allowedRoles={["farmer"]}>
       <div className="space-y-5">
-        <section className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <section className="grid gap-4 sm:grid-cols-3">
+          <div className="glass-card rounded-3xl p-5">
             <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Farm Health</div>
             <div className="mt-1 text-2xl font-bold text-forest-700">{healthPct}% Healthy</div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="glass-card rounded-3xl p-5">
             <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Mapped Scans</div>
             <div className="mt-1 text-2xl font-bold text-forest-700">{logs.length}</div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="glass-card rounded-3xl p-5">
             <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Top Condition</div>
             <div className="mt-1 text-2xl font-bold text-forest-700">{miniAnalytics.most_common_disease ?? "—"}</div>
           </div>
@@ -82,7 +82,7 @@ export default function FarmerAnalyticalMapPage() {
 
         <AnalyticsCharts analytics={miniAnalytics} />
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="glass-card rounded-3xl p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <MapPin className="h-5 w-5 text-forest-600" />

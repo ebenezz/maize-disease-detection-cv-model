@@ -32,7 +32,7 @@ export default function AdminSupportPage() {
 
   return (
     <RoleGuard allowedRoles={["super_admin"]}>
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="glass-card rounded-3xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-slate-900">Support &amp; Feedback Inbox</h2>

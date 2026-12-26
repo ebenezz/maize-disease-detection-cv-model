@@ -51,7 +51,7 @@ export default function AgronomistRegionalMapPage() {
             { label: "Overridden by Expert", value: analytics?.overridden_count ?? 0 },
             { label: "AI Agreement Rate", value: `${analytics?.ai_agreement_pct ?? 100}%` },
           ].map((card) => (
-            <div key={card.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div key={card.label} className="glass-card rounded-3xl p-4">
               <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{card.label}</div>
               <div className="mt-1 text-2xl font-bold text-forest-700">{card.value}</div>
             </div>
@@ -62,7 +62,7 @@ export default function AgronomistRegionalMapPage() {
         <AnalyticsCharts analytics={analytics} />
 
         {/* AI Misclassification Insights */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="glass-card rounded-3xl p-6">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-amber-600" />
             <div>
@@ -99,7 +99,7 @@ export default function AgronomistRegionalMapPage() {
         </section>
 
         {/* Regional Map & Export */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="glass-card rounded-3xl p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <MapPin className="h-5 w-5 text-forest-600" />

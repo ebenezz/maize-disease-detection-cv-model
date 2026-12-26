@@ -249,7 +249,7 @@ export function AppHeader() {
       )}
     </div>
   ) : (
-    <div className="flex h-full flex-col bg-forest-800 text-white">
+    <div className="flex h-full flex-col bg-forest-900 text-white">
       {/* Brand */}
       <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
         <div className="flex items-center gap-2.5">

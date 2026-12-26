@@ -135,7 +135,7 @@ export default function FarmerHistoryPage() {
       <div className="space-y-5">
         {/* Farm Health & Expert Feedback Summary */}
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="glass-card rounded-3xl p-4">
             <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Farm Health Score</div>
             <div className="mt-1 text-2xl font-bold text-forest-700">{farmHealthPct}% Healthy</div>
             <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-amber-100">
@@ -143,7 +143,7 @@ export default function FarmerHistoryPage() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="glass-card rounded-3xl p-4">
             <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Total My Scans</div>
             <div className="mt-1 text-2xl font-bold text-forest-700">{combinedLogs.length}</div>
             <div className="mt-1 text-xs text-slate-500">{healthyCount} healthy · {combinedLogs.length - healthyCount} diseased</div>
@@ -152,10 +152,10 @@ export default function FarmerHistoryPage() {
           <button
             type="button"
             onClick={() => setExpertOnly((prev) => !prev)}
-            className={`rounded-2xl border p-4 text-left shadow-sm transition ${
+            className={`glass-card rounded-3xl p-4 text-left transition ${
               expertOnly
-                ? "border-forest-600 bg-forest-50"
-                : "border-slate-200 bg-white hover:border-forest-500"
+                ? "ring-2 ring-forest-600"
+                : "hover:ring-1 hover:ring-forest-500"
             }`}
           >
             <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -168,7 +168,7 @@ export default function FarmerHistoryPage() {
             </div>
           </button>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="glass-card rounded-3xl p-4">
             <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Pending / Queued</div>
             <div className="mt-1 text-2xl font-bold text-amber-600">{pendingCount}</div>
             <div className="mt-1 text-xs text-slate-500">{offlineLogs.length} offline queued</div>
@@ -176,7 +176,7 @@ export default function FarmerHistoryPage() {
         </section>
 
         {/* Map, Filters & Report Export */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="glass-card rounded-3xl p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <History className="h-5 w-5 text-forest-600" />
@@ -292,8 +292,8 @@ export default function FarmerHistoryPage() {
                 return (
                   <article
                     key={entry.client_id ?? entry.id}
-                    className={`flex gap-3 rounded-2xl border bg-white p-4 shadow-sm ${
-                      hasExpertReply ? "border-forest-500/60" : "border-slate-200"
+                    className={`glass-card flex gap-3 rounded-3xl p-4 ${
+                      hasExpertReply ? "ring-1 ring-forest-500/60" : ""
                     }`}
                   >
                     {entry.image_data_url ? (

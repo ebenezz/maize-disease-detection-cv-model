@@ -36,7 +36,7 @@ export default function FarmerDiseaseGuidePage() {
   return (
     <RoleGuard allowedRoles={["farmer"]}>
       <div className="space-y-5">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="glass-card rounded-3xl p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <BookOpen className="h-5 w-5 text-forest-600" />
@@ -80,7 +80,7 @@ export default function FarmerDiseaseGuidePage() {
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {entries.map(([key, entry]) => (
-              <article key={key} className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <article key={key} className="glass-card flex flex-col justify-between rounded-3xl p-6">
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-lg font-bold text-forest-700">{entry.display_name}</h3>

@@ -57,7 +57,7 @@ export default function ProfilePage() {
     <RoleGuard allowedRoles={["farmer", "agronomist", "super_admin"]}>
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Profile Details */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <section className="glass-card rounded-3xl p-6">
           <div className="flex items-center gap-2">
             <UserCheck className="h-5 w-5 text-forest-600" />
             <h2 className="text-base font-bold text-slate-900">Account Profile</h2>
@@ -108,7 +108,7 @@ export default function ProfilePage() {
         </section>
 
         {/* Change Password */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <section className="glass-card rounded-3xl p-6">
           <div className="flex items-center gap-2">
             <KeyRound className="h-5 w-5 text-forest-600" />
             <h2 className="text-base font-bold text-slate-900">Change Password</h2>
