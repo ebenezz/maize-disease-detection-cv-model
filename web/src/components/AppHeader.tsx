@@ -38,6 +38,7 @@ import {
 import { LANGUAGE_LABELS, type LanguageCode } from "@/lib/i18n";
 import type { NotificationItem, Role, ScanLog } from "@/lib/types";
 import { useAppContext } from "./AppProvider";
+import { CustomSelect } from "./CustomSelect";
 
 interface NavGroup {
   title: string;
@@ -120,6 +121,14 @@ export function AppHeader() {
   const handleSubmitSupport = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!supportModal) return;
+    if (supportSubject.trim().length < 2) {
+      showToast("Please enter a subject (at least 2 characters).", "error");
+      return;
+    }
+    if (supportMessage.trim().length < 3) {
+      showToast("Please enter a message (at least 3 characters).", "error");
+      return;
+    }
     setSendingSupport(true);
     try {
       await submitSupportMessage({
@@ -526,21 +535,17 @@ export function AppHeader() {
               </button>
             )}
 
-            <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700">
-              <Globe className="h-3.5 w-3.5 text-slate-500" />
-              <select
-                aria-label="Language"
-                value={lang}
-                onChange={(e) => setLang(e.target.value as LanguageCode)}
-                className="bg-transparent text-xs font-medium text-slate-800 outline-none"
-              >
-                {(Object.keys(LANGUAGE_LABELS) as LanguageCode[]).map((code) => (
-                  <option key={code} value={code}>
-                    {LANGUAGE_LABELS[code]}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <CustomSelect
+              ariaLabel="Language"
+              compact
+              value={lang}
+              onChange={(val) => setLang(val as LanguageCode)}
+              leadingIcon={<Globe className="h-3.5 w-3.5 text-slate-500" />}
+              options={(Object.keys(LANGUAGE_LABELS) as LanguageCode[]).map((code) => ({
+                value: code,
+                label: LANGUAGE_LABELS[code],
+              }))}
+            />
 
             {/* Top-Right Bell Icon */}
             <div className="relative">
@@ -665,11 +670,9 @@ export function AppHeader() {
                 ? "Let the admin team know about a bug, camera problem, or incorrect scan."
                 : "Tell us how we can improve Maize Leaf Doctor for your farm."}
             </p>
-            <form onSubmit={handleSubmitSupport} className="mt-4 space-y-3">
+            <form noValidate onSubmit={handleSubmitSupport} className="mt-4 space-y-3">
               <input
                 type="text"
-                required
-                minLength={2}
                 placeholder="Subject"
                 value={supportSubject}
                 onChange={(e) => setSupportSubject(e.target.value)}
@@ -677,8 +680,6 @@ export function AppHeader() {
               />
               <textarea
                 rows={4}
-                required
-                minLength={3}
                 placeholder="Write your details..."
                 value={supportMessage}
                 onChange={(e) => setSupportMessage(e.target.value)}

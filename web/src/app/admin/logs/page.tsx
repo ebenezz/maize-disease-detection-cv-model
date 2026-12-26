@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Download, Printer, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { CustomSelect } from "@/components/CustomSelect";
 import { FieldMap } from "@/components/FieldMap";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { RoleGuard } from "@/components/RoleGuard";
@@ -17,6 +19,7 @@ export default function AdminLogsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [lightbox, setLightbox] = useState<{ src: string; caption: string } | null>(null);
 
   const loadLogs = useCallback(async () => {
@@ -78,14 +81,7 @@ export default function AdminLogsPage() {
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  void clearAllLogs()
-                    .then(() => {
-                      showToast("All field logs cleared.", "info");
-                      return loadLogs();
-                    })
-                    .catch((err) => showToast(err instanceof Error ? err.message : "Failed to clear logs", "error"))
-                }
+                onClick={() => setConfirmClearOpen(true)}
                 className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
               >
                 Clear All
@@ -119,28 +115,30 @@ export default function AdminLogsPage() {
               onChange={(e) => setEndDate(e.target.value)}
               className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
             />
-            <select
-              aria-label="Filter by disease"
+            <CustomSelect
+              ariaLabel="Filter by disease"
               value={diseaseFilter}
-              onChange={(e) => setDiseaseFilter(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
-            >
-              <option value="all">All Diseases</option>
-              <option value="Healthy">Healthy</option>
-              <option value="Common Rust">Common Rust</option>
-              <option value="Gray Leaf Spot">Gray Leaf Spot</option>
-              <option value="Northern Leaf Blight">Northern Leaf Blight</option>
-            </select>
-            <select
-              aria-label="Filter by confidence"
+              onChange={setDiseaseFilter}
+              className="w-full sm:w-44"
+              options={[
+                { value: "all", label: "All Diseases" },
+                { value: "Healthy", label: "Healthy" },
+                { value: "Common Rust", label: "Common Rust" },
+                { value: "Gray Leaf Spot", label: "Gray Leaf Spot" },
+                { value: "Northern Leaf Blight", label: "Northern Leaf Blight" },
+              ]}
+            />
+            <CustomSelect
+              ariaLabel="Filter by confidence"
               value={uncertainFilter}
-              onChange={(e) => setUncertainFilter(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
-            >
-              <option value="all">All Confidence</option>
-              <option value="true">Uncertain Only</option>
-              <option value="false">Confident Only</option>
-            </select>
+              onChange={setUncertainFilter}
+              className="w-full sm:w-40"
+              options={[
+                { value: "all", label: "All Confidence" },
+                { value: "true", label: "Uncertain Only" },
+                { value: "false", label: "Confident Only" },
+              ]}
+            />
           </div>
 
           <div className="mt-4">
@@ -230,6 +228,23 @@ export default function AdminLogsPage() {
         src={lightbox?.src ?? null}
         caption={lightbox?.caption}
         onClose={() => setLightbox(null)}
+      />
+      <ConfirmDialog
+        open={confirmClearOpen}
+        title="Clear All Field Logs?"
+        message="This will permanently delete all recorded maize leaf scan logs across all users."
+        confirmLabel="Clear All"
+        danger
+        onCancel={() => setConfirmClearOpen(false)}
+        onConfirm={() => {
+          setConfirmClearOpen(false);
+          void clearAllLogs()
+            .then(() => {
+              showToast("All field logs cleared.", "info");
+              return loadLogs();
+            })
+            .catch((err) => showToast(err instanceof Error ? err.message : "Failed to clear logs", "error"));
+        }}
       />
     </RoleGuard>
   );

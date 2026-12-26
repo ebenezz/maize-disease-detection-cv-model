@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Camera, MapPin } from "lucide-react";
 import { AnalyticsCharts } from "@/components/AnalyticsCharts";
 import { useAppContext } from "@/components/AppProvider";
+import { CustomSelect } from "@/components/CustomSelect";
 import { FieldMap } from "@/components/FieldMap";
 import { RoleGuard } from "@/components/RoleGuard";
 import { fetchLogs } from "@/lib/api";
@@ -92,32 +93,32 @@ export default function FarmerAnalyticalMapPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <select
-                aria-label="Filter by plot"
+            <div className="flex flex-wrap items-center gap-2">
+              <CustomSelect
+                ariaLabel="Filter by plot"
+                compact
                 value={plotFilter}
-                onChange={(e) => setPlotFilter(e.target.value)}
-                className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm"
-              >
-                <option value="all">All Plots</option>
-                {knownPlots.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Filter by disease"
+                onChange={setPlotFilter}
+                className="w-36"
+                options={[
+                  { value: "all", label: "All Plots" },
+                  ...knownPlots.map((p) => ({ value: p, label: p })),
+                ]}
+              />
+              <CustomSelect
+                ariaLabel="Filter by disease"
+                compact
                 value={diseaseFilter}
-                onChange={(e) => setDiseaseFilter(e.target.value)}
-                className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm"
-              >
-                <option value="all">All Diseases</option>
-                <option value="Healthy">Healthy</option>
-                <option value="Common Rust">Common Rust</option>
-                <option value="Gray Leaf Spot">Gray Leaf Spot</option>
-                <option value="Northern Leaf Blight">Northern Leaf Blight</option>
-              </select>
+                onChange={setDiseaseFilter}
+                className="w-44"
+                options={[
+                  { value: "all", label: "All Diseases" },
+                  { value: "Healthy", label: "Healthy" },
+                  { value: "Common Rust", label: "Common Rust" },
+                  { value: "Gray Leaf Spot", label: "Gray Leaf Spot" },
+                  { value: "Northern Leaf Blight", label: "Northern Leaf Blight" },
+                ]}
+              />
               <Link
                 href="/farmer"
                 className="inline-flex items-center gap-1.5 rounded-xl bg-forest-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-forest-700"

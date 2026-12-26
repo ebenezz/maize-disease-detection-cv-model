@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { KeyRound, Plus, Search, Shield, Trash2, UserCheck, Users, X } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { CustomSelect } from "@/components/CustomSelect";
 import { RoleGuard } from "@/components/RoleGuard";
 import {
   adminResetUserPassword,
@@ -48,6 +50,18 @@ export default function AdminUsersPage() {
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (newUser.name.trim().length < 2) {
+      showToast("Full name must be at least 2 characters.", "error");
+      return;
+    }
+    if (!newUser.email.trim() || !newUser.email.includes("@")) {
+      showToast("Please enter a valid email address.", "error");
+      return;
+    }
+    if (newUser.password.length < 6) {
+      showToast("Password must be at least 6 characters.", "error");
+      return;
+    }
     setCreating(true);
     try {
       await createAdminUser(newUser);
@@ -85,7 +99,11 @@ export default function AdminUsersPage() {
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resetTarget || tempPassword.length < 6) return;
+    if (!resetTarget) return;
+    if (tempPassword.length < 6) {
+      showToast("Password must be at least 6 characters.", "error");
+      return;
+    }
     setResetting(true);
     try {
       await adminResetUserPassword(resetTarget.id, tempPassword);
@@ -190,28 +208,30 @@ export default function AdminUsersPage() {
               />
             </div>
 
-            <select
-              aria-label="Filter by role"
+            <CustomSelect
+              ariaLabel="Filter by role"
               value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-            >
-              <option value="all">All Roles</option>
-              <option value="farmer">Farmer</option>
-              <option value="agronomist">Agronomist</option>
-              <option value="super_admin">Super Admin</option>
-            </select>
+              onChange={setRoleFilter}
+              className="w-full sm:w-40"
+              options={[
+                { value: "all", label: "All Roles" },
+                { value: "farmer", label: "Farmer" },
+                { value: "agronomist", label: "Agronomist" },
+                { value: "super_admin", label: "Super Admin" },
+              ]}
+            />
 
-            <select
-              aria-label="Filter by status"
+            <CustomSelect
+              ariaLabel="Filter by status"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-            >
-              <option value="all">All Status</option>
-              <option value="active">Active</option>
-              <option value="disabled">Disabled</option>
-            </select>
+              onChange={setStatusFilter}
+              className="w-full sm:w-36"
+              options={[
+                { value: "all", label: "All Status" },
+                { value: "active", label: "Active" },
+                { value: "disabled", label: "Disabled" },
+              ]}
+            />
           </div>
 
           {/* Clean Table */}
@@ -265,17 +285,19 @@ export default function AdminUsersPage() {
                         </td>
 
                         <td className="py-3 pr-4">
-                          <select
-                            aria-label={`Role for ${u.email}`}
+                          <CustomSelect
+                            ariaLabel={`Role for ${u.email}`}
+                            compact
                             disabled={isSelf}
                             value={u.role}
-                            onChange={(e) => void handleRoleChange(u.id, e.target.value as Role)}
-                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 disabled:opacity-60"
-                          >
-                            <option value="farmer">Farmer</option>
-                            <option value="agronomist">Agronomist</option>
-                            <option value="super_admin">Super Admin</option>
-                          </select>
+                            onChange={(val) => void handleRoleChange(u.id, val as Role)}
+                            className="w-36"
+                            options={[
+                              { value: "farmer", label: "Farmer" },
+                              { value: "agronomist", label: "Agronomist" },
+                              { value: "super_admin", label: "Super Admin" },
+                            ]}
+                          />
                         </td>
 
                         <td className="py-3 pr-4">
@@ -354,13 +376,11 @@ export default function AdminUsersPage() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <form onSubmit={handleCreateUser} className="mt-4 space-y-3">
+            <form noValidate onSubmit={handleCreateUser} className="mt-4 space-y-3">
               <label className="block text-xs font-semibold text-slate-600">
                 Full Name
                 <input
                   type="text"
-                  required
-                  minLength={2}
                   value={newUser.name}
                   onChange={(e) => setNewUser((p) => ({ ...p, name: e.target.value }))}
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
@@ -370,7 +390,6 @@ export default function AdminUsersPage() {
                 Email Address
                 <input
                   type="email"
-                  required
                   value={newUser.email}
                   onChange={(e) => setNewUser((p) => ({ ...p, email: e.target.value }))}
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
@@ -380,25 +399,24 @@ export default function AdminUsersPage() {
                 Temporary Password
                 <input
                   type="password"
-                  required
-                  minLength={6}
                   value={newUser.password}
                   onChange={(e) => setNewUser((p) => ({ ...p, password: e.target.value }))}
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
               </label>
-              <label className="block text-xs font-semibold text-slate-600">
-                Role
-                <select
+              <div className="block text-xs font-semibold text-slate-600">
+                <span className="mb-1 block">Role</span>
+                <CustomSelect
+                  ariaLabel="New user role"
                   value={newUser.role}
-                  onChange={(e) => setNewUser((p) => ({ ...p, role: e.target.value as Role }))}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
-                  <option value="farmer">Farmer</option>
-                  <option value="agronomist">Agronomist</option>
-                  <option value="super_admin">Super Admin</option>
-                </select>
-              </label>
+                  onChange={(val) => setNewUser((p) => ({ ...p, role: val as Role }))}
+                  options={[
+                    { value: "farmer", label: "Farmer" },
+                    { value: "agronomist", label: "Agronomist" },
+                    { value: "super_admin", label: "Super Admin" },
+                  ]}
+                />
+              </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -434,11 +452,9 @@ export default function AdminUsersPage() {
             <p className="mt-1 text-xs text-slate-500">
               Set a new temporary password for <strong>{resetTarget.email}</strong>.
             </p>
-            <form onSubmit={handleResetPassword} className="mt-4 space-y-3">
+            <form noValidate onSubmit={handleResetPassword} className="mt-4 space-y-3">
               <input
                 type="password"
-                required
-                minLength={6}
                 placeholder="New password (min 6 characters)"
                 value={tempPassword}
                 onChange={(e) => setTempPassword(e.target.value)}
@@ -466,38 +482,19 @@ export default function AdminUsersPage() {
       )}
 
       {/* Delete Confirmation Modal */}
-      {deleteTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
-          onClick={() => setDeleteTarget(null)}
-        >
-          <div
-            className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-base font-bold text-slate-900">Delete Account?</h3>
-            <p className="mt-1 text-xs text-slate-600">
-              Are you sure you want to permanently delete <strong>{deleteTarget.name}</strong> ({deleteTarget.email})?
-            </p>
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleConfirmDelete()}
-                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700"
-              >
-                Delete User
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Account?"
+        message={
+          deleteTarget
+            ? `Are you sure you want to permanently delete ${deleteTarget.name} (${deleteTarget.email})?`
+            : ""
+        }
+        confirmLabel="Delete User"
+        danger
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </RoleGuard>
   );
 }

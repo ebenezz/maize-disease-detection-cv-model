@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ClipboardList, Search } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
+import { CustomSelect } from "@/components/CustomSelect";
 import { RoleGuard } from "@/components/RoleGuard";
 import { fetchAuditLogs } from "@/lib/api";
 import type { AuditLog } from "@/lib/types";
@@ -57,23 +58,24 @@ export default function AdminAuditPage() {
             />
           </div>
 
-          <select
-            aria-label="Filter by action"
+          <CustomSelect
+            ariaLabel="Filter by action"
             value={actionFilter}
-            onChange={(e) => setActionFilter(e.target.value)}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="all">All Actions</option>
-            <option value="create_user">Create User</option>
-            <option value="update_user">Update User</option>
-            <option value="reset_user_password">Reset User Password</option>
-            <option value="delete_user">Delete User</option>
-            <option value="update_advice">Update Advice</option>
-            <option value="update_model_settings">Update Model Settings</option>
-            <option value="export_retraining_bundle">Export Retraining ZIP</option>
-            <option value="delete_log">Delete Scan Log</option>
-            <option value="clear_logs">Clear All Logs</option>
-          </select>
+            onChange={setActionFilter}
+            className="w-full sm:w-52"
+            options={[
+              { value: "all", label: "All Actions" },
+              { value: "create_user", label: "Create User" },
+              { value: "update_user", label: "Update User" },
+              { value: "reset_user_password", label: "Reset User Password" },
+              { value: "delete_user", label: "Delete User" },
+              { value: "update_advice", label: "Update Advice" },
+              { value: "update_model_settings", label: "Update Model Settings" },
+              { value: "export_retraining_bundle", label: "Export Retraining ZIP" },
+              { value: "delete_log", label: "Delete Scan Log" },
+              { value: "clear_logs", label: "Clear All Logs" },
+            ]}
+          />
         </div>
 
         <div className="mt-4 overflow-x-auto">

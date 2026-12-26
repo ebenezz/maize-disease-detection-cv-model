@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, Edit3, Eye, ImageOff, MapPin, Megaphone, RotateCcw, Search, Stethoscope, X, ZoomIn } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
+import { CustomSelect } from "@/components/CustomSelect";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { RoleGuard } from "@/components/RoleGuard";
 import { fetchReviewQueue, sendFieldAdvisory, submitReviewAction } from "@/lib/api";
@@ -84,6 +85,14 @@ export default function AgronomistPage() {
 
   const handleSendAdvisory = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (advisoryTitle.trim().length < 2) {
+      showToast("Advisory title must be at least 2 characters.", "error");
+      return;
+    }
+    if (advisoryMsg.trim().length < 3) {
+      showToast("Advisory message must be at least 3 characters.", "error");
+      return;
+    }
     setSendingAdvisory(true);
     try {
       const res = await sendFieldAdvisory(advisoryTitle, advisoryMsg);
@@ -184,29 +193,27 @@ export default function AgronomistPage() {
             />
           </div>
 
-          <select
-            aria-label="Filter by predicted disease"
+          <CustomSelect
+            ariaLabel="Filter by predicted disease"
             value={diseaseFilter}
-            onChange={(e) => setDiseaseFilter(e.target.value)}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="all">All Predictions</option>
-            {CLASSES.map((cls) => (
-              <option key={cls} value={cls}>
-                {cls}
-              </option>
-            ))}
-          </select>
+            onChange={setDiseaseFilter}
+            className="w-full sm:w-44"
+            options={[
+              { value: "all", label: "All Predictions" },
+              ...CLASSES.map((cls) => ({ value: cls, label: cls })),
+            ]}
+          />
 
-          <select
-            aria-label="Sort queue"
+          <CustomSelect
+            ariaLabel="Sort queue"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as "lowest_conf" | "newest")}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="lowest_conf">Lowest Confidence First</option>
-            <option value="newest">Newest First</option>
-          </select>
+            onChange={(val) => setSortBy(val as "lowest_conf" | "newest")}
+            className="w-full sm:w-52"
+            options={[
+              { value: "lowest_conf", label: "Lowest Confidence First" },
+              { value: "newest", label: "Newest First" },
+            ]}
+          />
         </div>
 
         {/* Clean Table */}
@@ -378,33 +385,29 @@ export default function AgronomistPage() {
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="text-xs font-semibold text-slate-700">
-                  Verified / Override Label
-                  <select
+                <div className="text-xs font-semibold text-slate-700">
+                  <span className="mb-1.5 block">Verified / Override Label</span>
+                  <CustomSelect
+                    ariaLabel="Verified or Override Label"
                     value={chosenLabel}
-                    onChange={(e) => setChosenLabel(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-                  >
-                    {CLASSES.map((cls) => (
-                      <option key={cls} value={cls}>
-                        {cls}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    onChange={setChosenLabel}
+                    options={CLASSES.map((cls) => ({ value: cls, label: cls }))}
+                  />
+                </div>
 
-                <label className="text-xs font-semibold text-slate-700">
-                  Reply Urgency
-                  <select
+                <div className="text-xs font-semibold text-slate-700">
+                  <span className="mb-1.5 block">Reply Urgency</span>
+                  <CustomSelect
+                    ariaLabel="Reply Urgency"
                     value={chosenUrgency}
-                    onChange={(e) => setChosenUrgency(e.target.value as ReviewUrgency)}
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-                  >
-                    <option value="monitor">Monitor</option>
-                    <option value="action_needed">Action Needed</option>
-                    <option value="urgent">Urgent</option>
-                  </select>
-                </label>
+                    onChange={(val) => setChosenUrgency(val as ReviewUrgency)}
+                    options={[
+                      { value: "monitor", label: "Monitor" },
+                      { value: "action_needed", label: "Action Needed" },
+                      { value: "urgent", label: "Urgent" },
+                    ]}
+                  />
+                </div>
               </div>
 
               <label className="block text-xs font-semibold text-slate-700">
@@ -466,6 +469,7 @@ export default function AgronomistPage() {
           onClick={() => setAdvisoryOpen(false)}
         >
           <form
+            noValidate
             onSubmit={handleSendAdvisory}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
@@ -486,8 +490,6 @@ export default function AgronomistPage() {
             <div className="mt-4 space-y-3">
               <input
                 type="text"
-                required
-                minLength={2}
                 placeholder="Advisory title (e.g. Humid week — scout for Gray Leaf Spot)"
                 value={advisoryTitle}
                 onChange={(e) => setAdvisoryTitle(e.target.value)}
@@ -495,8 +497,6 @@ export default function AgronomistPage() {
               />
               <textarea
                 rows={4}
-                required
-                minLength={3}
                 placeholder="Write clear scouting or preventive instructions..."
                 value={advisoryMsg}
                 onChange={(e) => setAdvisoryMsg(e.target.value)}

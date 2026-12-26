@@ -19,6 +19,7 @@ import {
   Video,
 } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
+import { CustomSelect } from "@/components/CustomSelect";
 import { FieldMap } from "@/components/FieldMap";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { RoleGuard } from "@/components/RoleGuard";
@@ -430,19 +431,19 @@ export default function FarmerPage() {
               </div>
 
               {(!modelInfo || modelInfo.model_mode !== "tflite") && (
-                <select
-                  aria-label="Prediction override"
+                <CustomSelect
+                  ariaLabel="Prediction override"
                   value={demoChoice}
-                  onChange={(e) => setDemoChoice(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700"
-                >
-                  <option value="auto">Auto (Visual Heuristic / TFLite)</option>
-                  <option value="Healthy">Demo: Healthy</option>
-                  <option value="Common Rust">Demo: Common Rust</option>
-                  <option value="Gray Leaf Spot">Demo: Gray Leaf Spot</option>
-                  <option value="Northern Leaf Blight">Demo: Northern Leaf Blight</option>
-                  <option value="low_conf">Demo: Low Confidence (&lt; 65%)</option>
-                </select>
+                  onChange={setDemoChoice}
+                  options={[
+                    { value: "auto", label: "Auto (Visual Heuristic / TFLite)" },
+                    { value: "Healthy", label: "Demo: Healthy" },
+                    { value: "Common Rust", label: "Demo: Common Rust" },
+                    { value: "Gray Leaf Spot", label: "Demo: Gray Leaf Spot" },
+                    { value: "Northern Leaf Blight", label: "Demo: Northern Leaf Blight" },
+                    { value: "low_conf", label: "Demo: Low Confidence (< 65%)" },
+                  ]}
+                />
               )}
 
               {errorMsg && (

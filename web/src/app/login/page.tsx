@@ -46,6 +46,28 @@ export default function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!email.trim() || !email.includes("@")) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (mode === "register" && name.trim().length < 2) {
+      setError("Full name must be at least 2 characters.");
+      return;
+    }
+    if (mode !== "forgot" && password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+    if (mode === "forgot" && resetStage === "confirm") {
+      if (!resetCode.trim()) {
+        setError("Please enter the 6-digit reset code.");
+        return;
+      }
+      if (newPassword.length < 6) {
+        setError("New password must be at least 6 characters.");
+        return;
+      }
+    }
     setSubmitting(true);
     try {
       if (mode === "forgot") {
@@ -137,7 +159,7 @@ export default function LoginPage() {
             </button>
           )}
 
-          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <form noValidate onSubmit={handleSubmit} className="mt-5 space-y-4">
             {mode === "register" && (
               <label className="block text-xs font-semibold text-slate-700">
                 Full Name

@@ -22,6 +22,10 @@ export default function ProfilePage() {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (name.trim().length < 2) {
+      showToast("Full name must be at least 2 characters.", "error");
+      return;
+    }
     setSavingProfile(true);
     try {
       await updateProfile(name);
@@ -35,6 +39,14 @@ export default function ProfilePage() {
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!currentPassword) {
+      showToast("Please enter your current password.", "error");
+      return;
+    }
+    if (newPassword.length < 6) {
+      showToast("New password must be at least 6 characters.", "error");
+      return;
+    }
     if (newPassword !== confirmPassword) {
       showToast("New passwords do not match.", "error");
       return;
@@ -66,7 +78,7 @@ export default function ProfilePage() {
             Update your display name shown on field scans and reviews.
           </p>
 
-          <form onSubmit={handleSaveProfile} className="mt-4 space-y-4">
+          <form noValidate onSubmit={handleSaveProfile} className="mt-4 space-y-4">
             <label className="block text-xs font-semibold text-slate-600">
               Full Name
               <input
@@ -117,7 +129,7 @@ export default function ProfilePage() {
             Use at least 6 characters for your account password.
           </p>
 
-          <form onSubmit={handleChangePassword} className="mt-4 space-y-4">
+          <form noValidate onSubmit={handleChangePassword} className="mt-4 space-y-4">
             <label className="block text-xs font-semibold text-slate-600">
               Current Password
               <input

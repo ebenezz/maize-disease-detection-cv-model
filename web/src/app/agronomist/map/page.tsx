@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Download, MapPin, Search } from "lucide-react";
 import { AnalyticsCharts } from "@/components/AnalyticsCharts";
 import { useAppContext } from "@/components/AppProvider";
+import { CustomSelect } from "@/components/CustomSelect";
 import { FieldMap } from "@/components/FieldMap";
 import { RoleGuard } from "@/components/RoleGuard";
 import { downloadExportFile, fetchAnalytics, fetchLogs } from "@/lib/api";
@@ -141,31 +142,33 @@ export default function AgronomistRegionalMapPage() {
               />
             </div>
 
-            <select
-              aria-label="Filter by disease"
+            <CustomSelect
+              ariaLabel="Filter by disease"
               value={diseaseFilter}
-              onChange={(e) => setDiseaseFilter(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm"
-            >
-              <option value="all">All Diseases</option>
-              <option value="Healthy">Healthy</option>
-              <option value="Common Rust">Common Rust</option>
-              <option value="Gray Leaf Spot">Gray Leaf Spot</option>
-              <option value="Northern Leaf Blight">Northern Leaf Blight</option>
-            </select>
+              onChange={setDiseaseFilter}
+              className="w-full sm:w-44"
+              options={[
+                { value: "all", label: "All Diseases" },
+                { value: "Healthy", label: "Healthy" },
+                { value: "Common Rust", label: "Common Rust" },
+                { value: "Gray Leaf Spot", label: "Gray Leaf Spot" },
+                { value: "Northern Leaf Blight", label: "Northern Leaf Blight" },
+              ]}
+            />
 
-            <select
-              aria-label="Filter by status"
+            <CustomSelect
+              ariaLabel="Filter by status"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm"
-            >
-              <option value="all">All Statuses</option>
-              <option value="pending_review">Pending Review</option>
-              <option value="verified">Verified</option>
-              <option value="overridden">Overridden</option>
-              <option value="auto_accepted">Auto Accepted</option>
-            </select>
+              onChange={setStatusFilter}
+              className="w-full sm:w-44"
+              options={[
+                { value: "all", label: "All Statuses" },
+                { value: "pending_review", label: "Pending Review" },
+                { value: "verified", label: "Verified" },
+                { value: "overridden", label: "Overridden" },
+                { value: "auto_accepted", label: "Auto Accepted" },
+              ]}
+            />
           </div>
 
           <div className="mt-4">

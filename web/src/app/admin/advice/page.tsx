@@ -56,6 +56,14 @@ export default function AdminAdvicePage() {
   const handleSaveAdvice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeKey) return;
+    if (!displayName.trim()) {
+      showToast("Display name is required.", "error");
+      return;
+    }
+    if (!summary.trim()) {
+      showToast("Clinical summary is required.", "error");
+      return;
+    }
     setSaving(true);
     try {
       await updateAdviceEntry(activeKey, {
@@ -189,6 +197,7 @@ export default function AdminAdvicePage() {
           onClick={() => setActiveKey(null)}
         >
           <form
+            noValidate
             onSubmit={handleSaveAdvice}
             onClick={(e) => e.stopPropagation()}
             className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
