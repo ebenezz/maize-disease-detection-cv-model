@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Globe, Leaf, Loader2 } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
@@ -571,6 +572,13 @@ export default function LoginPage() {
                   </button>
                 ))}
               </div>
+
+              <Link
+                href="/guest"
+                className="mt-3 flex w-full items-center justify-center rounded-full border border-forest-600/30 bg-forest-50/70 py-2.5 text-xs font-semibold text-[#34493b] transition hover:bg-forest-100"
+              >
+                {t("tryAsGuest")}
+              </Link>
 
               {/* Footer Links */}
               <div className="mt-6 flex flex-col items-center gap-2 text-xs">

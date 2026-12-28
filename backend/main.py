@@ -567,12 +567,7 @@ def export_retraining_bundle(
     )
 
 
-@app.post("/predict")
-async def predict(
-    file: UploadFile = File(...),
-    demo_override: str | None = Form(default=None),
-    _user: dict[str, Any] = Depends(get_current_user),
-) -> dict[str, Any]:
+async def _run_prediction(file: UploadFile, demo_override: str | None) -> dict[str, Any]:
     image_bytes = await file.read()
     if not image_bytes:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded image is empty")
@@ -588,6 +583,24 @@ async def predict(
 
     result["advice"] = advice_map.get(result["label"]) if result.get("is_valid_leaf", True) else None
     return result
+
+
+@app.post("/predict")
+async def predict(
+    file: UploadFile = File(...),
+    demo_override: str | None = Form(default=None),
+    _user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    return await _run_prediction(file, demo_override)
+
+
+@app.post("/predict/guest")
+async def predict_guest(
+    file: UploadFile = File(...),
+    demo_override: str | None = Form(default=None),
+) -> dict[str, Any]:
+    """Stateless leaf screening for unauthenticated guest users (no data stored)."""
+    return await _run_prediction(file, demo_override)
 
 
 @app.get("/logs")

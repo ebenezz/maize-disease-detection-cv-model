@@ -64,6 +64,8 @@ export const UI_STRINGS: Record<LanguageCode, Record<string, string>> = {
     recentScans: "Recent Scans",
     uncertainTitle: "Uncertain Result",
     notALeafTitle: "Not a Maize Leaf",
+    tryAsGuest: "Try as Guest (Quick Scan)",
+    guestModeNotice: "Guest mode — results are not saved. Sign in to log scans on your farm map.",
     uncertainWarning:
       "Uncertain prediction (< 65%): Please retake the photo closer to the leaf in better natural light. Logging this scan will also flag it for Agronomist review.",
     symptoms: "Key Symptoms",
@@ -189,6 +191,8 @@ export const UI_STRINGS: Record<LanguageCode, Record<string, string>> = {
     recentScans: "የቅርብ ጊዜ ምርመራዎች",
     uncertainTitle: "እርግጠኛ ያልሆነ ውጤት",
     notALeafTitle: "የበቆሎ ቅጠል አይደለም",
+    tryAsGuest: "እንደ እንግዳ ይሞክሩ (ፈጣን ምርመራ)",
+    guestModeNotice: "የእንግዳ ሁነታ — ውጤቶች አይቀመጡም። በማሳ ካርታ ላይ ለመመዝገብ ይግቡ።",
     uncertainWarning:
       "ዝቅተኛ እርግጠኝነት (< 65%): እባክዎ በተሻለ ብርሃን ወደ ቅጠሉ ቀርበው ፎቶውን ይድገሙ። ካስቀመጡት ለግብርና ባለሙያ ይላካል።",
     symptoms: "ዋና ምልክቶች",
@@ -314,6 +318,8 @@ export const UI_STRINGS: Record<LanguageCode, Record<string, string>> = {
     recentScans: "Sakatta'iinsa Dhihoo",
     uncertainTitle: "Bu'aa Mirkanaa'aa Hin Taane",
     notALeafTitle: "Baala Boqqolloo Miti",
+    tryAsGuest: "Akka Keessummaatti Yaali",
+    guestModeNotice: "Haala keessummaa — bu'aan hin kuufamu. Kaartaa oyiruu irratti galmeessuuf seenaa.",
     uncertainWarning:
       "Mirkaneessi gadi aanaa (< 65%): Maaloo ifa gaarii keessatti baalatti dhiyaadhuu suuraa irra deebi'i. Yoo galmeessite ogeessa qonnaaf ni ergama.",
     symptoms: "Mallattoolee Ijoo",

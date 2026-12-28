@@ -174,6 +174,19 @@ export async function predictLeafImage(file: Blob, demoOverride?: string): Promi
   });
 }
 
+export async function predictLeafImageGuest(file: Blob, demoOverride?: string): Promise<PredictionResult> {
+  const payloadBlob = await resizeImageForPrediction(file);
+  const form = new FormData();
+  form.append("file", payloadBlob, "leaf.jpg");
+  if (demoOverride && demoOverride !== "auto") {
+    form.append("demo_override", demoOverride);
+  }
+  return apiFetch("/predict/guest", {
+    method: "POST",
+    body: form,
+  });
+}
+
 export async function fetchLogs(params?: {
   disease?: string;
   uncertain?: boolean;

@@ -343,3 +343,21 @@ def test_translate_batch_endpoint(client):
 
     bad = client.post("/translate", json={"texts": ["Hello"], "target_lang": "fr"})
     assert bad.status_code == 422
+
+
+def test_guest_predict_endpoint(client: TestClient) -> None:
+    res = client.post(
+        "/predict/guest",
+        files={"file": ("leaf.png", _make_png((30, 160, 40)), "image/png")},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["label"] == "Healthy"
+    assert body["is_valid_leaf"] is True
+
+    wall = client.post(
+        "/predict/guest",
+        files={"file": ("wall.png", _make_png((60, 100, 210)), "image/png")},
+    )
+    assert wall.status_code == 200
+    assert wall.json()["is_valid_leaf"] is False
