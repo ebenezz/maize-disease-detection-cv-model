@@ -117,7 +117,8 @@ export default function FarmerDiseaseGuidePage() {
                               entry.severity,
                               summaryText,
                               symptomsList,
-                              treatmentList
+                              treatmentList,
+                              lang
                             );
                             speakText(script, lang, {
                               onStart: () => setSpeakingKey(key),

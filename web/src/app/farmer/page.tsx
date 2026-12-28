@@ -219,7 +219,7 @@ export default function FarmerPage() {
             treatment: staticTr?.treatment ?? advice.treatment.map(tr),
           }
         : null;
-      const script = buildDiagnosisSpeechScript(result, localized, t("uncertainWarning"));
+      const script = buildDiagnosisSpeechScript(result, localized, t("uncertainWarning"), lang);
       speakText(script, lang, {
         onStart: () => setIsSpeaking(true),
         onEnd: () => setIsSpeaking(false),

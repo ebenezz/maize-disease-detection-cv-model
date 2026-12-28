@@ -90,13 +90,18 @@ class ModelSettingsRequest(BaseModel):
 class SupportMessageRequest(BaseModel):
     kind: str = Field(pattern="^(issue|feedback)$")
     subject: str = Field(min_length=2, max_length=120)
+    message: str = Field(min_length=3, max_length=1000)
 
 
 class TranslateBatchRequest(BaseModel):
     texts: list[str] = Field(min_length=1, max_length=50)
     target_lang: str = Field(pattern="^(en|am|om)$")
     source_lang: str = Field(default="auto", max_length=10)
-    message: str = Field(min_length=3, max_length=1000)
+
+
+class TtsRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    lang: str = Field(pattern="^(en|am|om)$")
 
 
 class ProfileUpdateRequest(BaseModel):
@@ -1117,3 +1122,75 @@ async def translate_batch(body: TranslateBatchRequest) -> dict[str, Any]:
         "target_lang": body.target_lang,
         "translations": dict(zip(unique_texts, results)),
     }
+
+
+_TTS_CACHE: dict[tuple[str, str], bytes] = {}
+
+
+def _chunk_tts_text(text: str, max_len: int = 180) -> list[str]:
+    words = text.strip().split()
+    chunks: list[str] = []
+    current = ""
+    for word in words:
+        candidate = f"{current} {word}".strip() if current else word
+        if len(candidate) <= max_len:
+            current = candidate
+        else:
+            if current:
+                chunks.append(current)
+            current = word[:max_len]
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+@app.post("/tts")
+async def synthesize_speech(body: TtsRequest) -> Response:
+    """Generate MP3 speech audio via Google Translate TTS for en/am/om."""
+    cleaned = " ".join(body.text.strip().split())
+    if not cleaned:
+        raise HTTPException(status_code=400, detail="Text cannot be empty")
+
+    cache_key = (body.lang, cleaned)
+    if cache_key in _TTS_CACHE:
+        return Response(content=_TTS_CACHE[cache_key], media_type="audio/mpeg")
+
+    chunks = _chunk_tts_text(cleaned)
+    # Google Translate TTS supports 'en' and 'am' natively, but not 'om';
+    # East African Swahili ('sw') uses pure Latin vowels closer to Qubee phonetics than English.
+    tts_lang = "sw" if body.lang == "om" else body.lang
+    audio_parts: list[bytes] = []
+    try:
+        async with httpx.AsyncClient(
+            timeout=8.0,
+            headers={"User-Agent": "Mozilla/5.0"},
+        ) as client:
+            for chunk in chunks:
+                resp = await client.get(
+                    "https://translate.google.com/translate_tts",
+                    params={
+                        "ie": "UTF-8",
+                        "client": "tw-ob",
+                        "tl": tts_lang,
+                        "q": chunk,
+                    },
+                )
+                if resp.status_code != 200 or not resp.content:
+                    raise HTTPException(
+                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        detail=f"TTS unavailable for language '{body.lang}'",
+                    )
+                audio_parts.append(resp.content)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="TTS service unreachable",
+        ) from exc
+
+    combined = b"".join(audio_parts)
+    if len(_TTS_CACHE) >= 200:
+        _TTS_CACHE.clear()
+    _TTS_CACHE[cache_key] = combined
+    return Response(content=combined, media_type="audio/mpeg")
