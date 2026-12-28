@@ -46,12 +46,10 @@ export function RoleGuard({
     );
   }
 
-  const isAdminRail = user.role === "super_admin";
-
   return (
     <div className="min-h-screen">
       <AppHeader />
-      <div className={`transition-all ${sidebarOpen ? (isAdminRail ? "md:pl-20" : "md:pl-64") : "md:pl-0"}`}>
+      <div className={`transition-all ${sidebarOpen ? "md:pl-64" : "md:pl-0"}`}>
         <main className="w-full px-5 pb-28 pt-7 sm:px-8 lg:px-10 md:pb-10">{children}</main>
       </div>
     </div>
