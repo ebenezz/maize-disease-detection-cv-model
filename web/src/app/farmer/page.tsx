@@ -14,21 +14,17 @@ import {
   Printer,
   ShieldAlert,
   Sparkles,
-  Trash2,
   Upload,
   Video,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CustomSelect } from "@/components/CustomSelect";
 import { FieldMap } from "@/components/FieldMap";
-import { ImageLightbox } from "@/components/ImageLightbox";
 import { RoleGuard } from "@/components/RoleGuard";
 import {
   createScanLog,
-  deleteScanLog,
   fetchAdviceMap,
   fetchLogs,
   predictLeafImage,
@@ -74,7 +70,7 @@ function getCurrentCoords(): Promise<{ lat: number; lng: number; fallback: boole
 }
 
 export default function FarmerPage() {
-  const { user, lang, t, isOnline, modelInfo, refreshPendingCount, showToast } = useAppContext();
+  const { user, lang, t, modelInfo, refreshPendingCount, showToast } = useAppContext();
 
   const [selectedBlob, setSelectedBlob] = useState<Blob | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -88,8 +84,6 @@ export default function FarmerPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [logs, setLogs] = useState<ScanLog[]>([]);
   const [offlineLogs, setOfflineLogs] = useState<OfflinePendingLog[]>([]);
-  const [deleteLogId, setDeleteLogId] = useState<number | null>(null);
-  const [lightbox, setLightbox] = useState<{ src: string; caption: string } | null>(null);
 
   const [webcamActive, setWebcamActive] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -374,12 +368,6 @@ export default function FarmerPage() {
       setGpsStatus(t("savedOffline"));
       showToast("Saved offline — will sync automatically when online.", "info");
     }
-  };
-
-  const handleDeleteLog = async (logId: number) => {
-    await deleteScanLog(logId);
-    showToast("Scan removed.", "info");
-    await loadLogs();
   };
 
   const combinedMapLogs: ScanLog[] = [
@@ -895,93 +883,6 @@ export default function FarmerPage() {
                 </div>
               </section>
             )}
-
-            {/* Recent Updates / Scans Card (inspired by Zolve & Mobile Notes UI) */}
-            <section className="glass-card rounded-3xl p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">{t("recentScans")}</h2>
-                  <p className="text-xs text-slate-500">
-                    {isOnline ? `${logs.length} synced` : t("offline")} · {offlineLogs.length} queued
-                  </p>
-                </div>
-                <Link
-                  href="/farmer/history"
-                  className="text-xs font-semibold text-forest-700 hover:underline"
-                >
-                  {t("seeAll")}
-                </Link>
-              </div>
-
-              <div className="mt-4 space-y-2.5">
-                {combinedMapLogs.length === 0 ? (
-                  <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 py-6 text-center text-xs text-slate-500">
-                    {t("noLogs")}
-                  </p>
-                ) : (
-                  combinedMapLogs.slice(0, 4).map((entry) => (
-                    <div
-                      key={entry.client_id ?? entry.id}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-2.5 transition hover:bg-white"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        {entry.image_data_url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={entry.image_data_url}
-                            alt={entry.disease}
-                            onClick={() =>
-                              setLightbox({
-                                src: entry.image_data_url!,
-                                caption: `${entry.verified_label ?? entry.disease} (${entry.confidence_pct}%)`,
-                              })
-                            }
-                            className="h-12 w-12 shrink-0 cursor-pointer rounded-xl object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-forest-100 text-forest-700">
-                            <Leaf className="h-5 w-5" />
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-bold text-slate-900">
-                            {entry.verified_label ?? entry.disease}
-                          </div>
-                          <div className="truncate text-[11px] text-slate-500">
-                            {entry.plot_name ? `${entry.plot_name} · ` : ""}
-                            {new Date(entry.timestamp).toLocaleString()}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                            entry.id < 0 || entry.review_status === "pending_review"
-                              ? "bg-amber-100 text-amber-800"
-                              : entry.review_status === "retake_requested"
-                                ? "bg-rose-100 text-rose-700"
-                                : "bg-forest-100 text-forest-700"
-                          }`}
-                        >
-                          {entry.confidence_pct}%
-                        </span>
-                        {entry.id > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setDeleteLogId(entry.id)}
-                            aria-label="Delete scan log"
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </section>
           </div>
         </div>
 
@@ -999,25 +900,6 @@ export default function FarmerPage() {
           <FieldMap logs={combinedMapLogs} />
         </section>
       </div>
-
-      <ImageLightbox
-        src={lightbox?.src ?? null}
-        caption={lightbox?.caption}
-        onClose={() => setLightbox(null)}
-      />
-      <ConfirmDialog
-        open={deleteLogId !== null}
-        title="Delete Scan?"
-        message="Are you sure you want to remove this scan from your history and map?"
-        confirmLabel="Delete"
-        danger
-        onCancel={() => setDeleteLogId(null)}
-        onConfirm={() => {
-          const id = deleteLogId;
-          setDeleteLogId(null);
-          if (id !== null) void handleDeleteLog(id);
-        }}
-      />
     </RoleGuard>
   );
 }

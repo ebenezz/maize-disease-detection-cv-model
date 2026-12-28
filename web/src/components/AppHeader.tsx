@@ -376,15 +376,22 @@ export function AppHeader() {
                 recentHistory.map((scan) => (
                   <Link
                     key={scan.id}
-                    href="/farmer/history"
+                    href={`/farmer/history?scan=${scan.id}`}
                     onClick={() => setMobileOpen(false)}
                     className="flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-xs text-forest-50/90 transition hover:bg-white/10 hover:text-white"
                   >
-                    <span className="truncate font-medium">
-                      {scan.plot_name ? `${scan.plot_name} · ` : ""}
-                      {scan.verified_label ?? scan.disease}
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">
+                        {scan.plot_name ? `${scan.plot_name} · ` : ""}
+                        {scan.verified_label ?? scan.disease}
+                      </div>
+                      <div className="truncate text-[10px] text-forest-100/60">
+                        #{scan.id} · {new Date(scan.timestamp).toLocaleDateString()}
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-[10px] font-semibold text-forest-100/80">
+                      {scan.confidence_pct}%
                     </span>
-                    <span className="shrink-0 text-[10px] text-forest-100/70">{scan.confidence_pct}%</span>
                   </Link>
                 ))
               )}

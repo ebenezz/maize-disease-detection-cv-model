@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, Camera, Download, History, Printer, Search, Trash2 } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, Bell, Camera, Download, History, Printer, Search, Trash2 } from "lucide-react";
 import { useAppContext } from "@/components/AppProvider";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CustomSelect } from "@/components/CustomSelect";
@@ -48,7 +49,9 @@ function downloadFarmerCsv(rows: ScanLog[]): void {
   URL.revokeObjectURL(url);
 }
 
-export default function FarmerHistoryPage() {
+function FarmerHistoryContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, lang, isOnline, t, showToast } = useAppContext();
   const [logs, setLogs] = useState<ScanLog[]>([]);
   const [offlineLogs, setOfflineLogs] = useState<OfflinePendingLog[]>([]);
@@ -63,6 +66,21 @@ export default function FarmerHistoryPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [deleteLogId, setDeleteLogId] = useState<number | null>(null);
+
+  const scanParam = searchParams.get("scan");
+  const parsedScan = scanParam ? Number(scanParam) : NaN;
+  const highlightedScanId = Number.isFinite(parsedScan) && parsedScan > 0 ? parsedScan : null;
+  const selectedScan = highlightedScanId
+    ? logs.find((item) => item.id === highlightedScanId) ?? null
+    : null;
+
+  useEffect(() => {
+    if (!highlightedScanId || loading) return;
+    const el = document.getElementById(`scan-${highlightedScanId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [highlightedScanId, loading]);
   const [confirmExportOpen, setConfirmExportOpen] = useState(false);
   const [lightbox, setLightbox] = useState<{ src: string; caption: string } | null>(null);
 
@@ -141,6 +159,119 @@ export default function FarmerHistoryPage() {
 
   return (
     <RoleGuard allowedRoles={["farmer"]}>
+      {selectedScan ? (
+        <div className="space-y-6">
+          {/* Detail Screen Header */}
+          <section className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-3xl p-5">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => router.push("/farmer/history")}
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                All History
+              </button>
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-forest-700">
+                  Scan #{selectedScan.id}
+                </div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  {selectedScan.verified_label ?? selectedScan.disease}{" "}
+                  <span className="font-medium text-slate-500">({selectedScan.confidence_pct}%)</span>
+                </h2>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="print:hidden inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                {t("printReport")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleteLogId(selectedScan.id)}
+                className="print:hidden inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+            </div>
+          </section>
+
+          {/* Detail Screen Content */}
+          <div className="grid gap-6 lg:grid-cols-12">
+            <section className="glass-card space-y-4 rounded-3xl p-6 lg:col-span-6">
+              {selectedScan.image_data_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={selectedScan.image_data_url}
+                  alt={selectedScan.disease}
+                  onClick={() =>
+                    setLightbox({
+                      src: selectedScan.image_data_url!,
+                      caption: `${selectedScan.verified_label ?? selectedScan.disease} (${selectedScan.confidence_pct}%)`,
+                    })
+                  }
+                  className="max-h-80 w-full cursor-pointer rounded-2xl border border-slate-200 object-cover"
+                />
+              ) : (
+                <div className="flex h-56 items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-400">
+                  No leaf photo stored
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-2 text-xs">
+                {selectedScan.plot_name && (
+                  <span className="rounded-full bg-forest-100 px-3 py-1 font-semibold text-forest-700">
+                    Plot: {selectedScan.plot_name}
+                  </span>
+                )}
+                <span className="rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-700">
+                  {new Date(selectedScan.timestamp).toLocaleString()}
+                </span>
+                <span className="rounded-full bg-forest-50 px-3 py-1 font-semibold capitalize text-forest-700">
+                  {selectedScan.review_status.replaceAll("_", " ")}
+                </span>
+                <span className="rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-600">
+                  GPS: {selectedScan.lat.toFixed(4)}, {selectedScan.lng.toFixed(4)}
+                </span>
+              </div>
+
+              {selectedScan.notes && (
+                <div className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-700">
+                  <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                    Field Notes
+                  </div>
+                  <p className="mt-1">{trDynamic(selectedScan.notes)}</p>
+                </div>
+              )}
+
+              {selectedScan.reviewed_by && (
+                <div className="rounded-2xl border border-forest-100 bg-forest-50 p-4 text-sm text-forest-900">
+                  <div className="text-xs font-bold uppercase tracking-wide text-forest-700">
+                    Agronomist ({selectedScan.reviewed_by})
+                  </div>
+                  <p className="mt-1">
+                    {selectedScan.review_notes
+                      ? trDynamic(selectedScan.review_notes)
+                      : `Confirmed as ${selectedScan.verified_label ?? selectedScan.disease}.`}
+                  </p>
+                </div>
+              )}
+            </section>
+
+            <section className="glass-card rounded-3xl p-6 lg:col-span-6">
+              <h3 className="mb-3 text-base font-bold text-slate-900">Scan Location</h3>
+              <FieldMap logs={[selectedScan]} />
+            </section>
+          </div>
+        </div>
+      ) : (
       <div className="space-y-5">
         {/* Farm Health & Expert Feedback Summary */}
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -297,11 +428,17 @@ export default function FarmerHistoryPage() {
               {displayedLogs.map((entry) => {
                 const hasExpertReply =
                   entry.review_status === "verified" || entry.review_status === "overridden";
+                const isHighlighted = highlightedScanId === entry.id;
                 return (
                   <article
+                    id={entry.id > 0 ? `scan-${entry.id}` : undefined}
                     key={entry.client_id ?? entry.id}
-                    className={`glass-card flex gap-3 rounded-3xl p-4 ${
-                      hasExpertReply ? "ring-1 ring-forest-500/60" : ""
+                    className={`glass-card flex gap-3 rounded-3xl p-4 transition ${
+                      isHighlighted
+                        ? "bg-forest-50/60 ring-2 ring-forest-600 shadow-lg"
+                        : hasExpertReply
+                          ? "ring-1 ring-forest-500/60"
+                          : ""
                     }`}
                   >
                     {entry.image_data_url ? (
@@ -408,6 +545,7 @@ export default function FarmerHistoryPage() {
           )}
         </section>
       </div>
+      )}
 
       <ImageLightbox
         src={lightbox?.src ?? null}
@@ -440,5 +578,17 @@ export default function FarmerHistoryPage() {
         }}
       />
     </RoleGuard>
+  );
+}
+
+export default function FarmerHistoryPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-8 text-center text-sm text-slate-500">Loading scan history...</div>
+      }
+    >
+      <FarmerHistoryContent />
+    </Suspense>
   );
 }
