@@ -34,6 +34,7 @@ import {
   predictLeafImage,
 } from "@/lib/api";
 import { DISEASE_TRANSLATIONS } from "@/lib/i18n";
+import { validateLeafBlob } from "@/lib/leafValidation";
 import { enqueueOfflineLog, listOfflineLogs } from "@/lib/offlineQueue";
 import { buildDiagnosisSpeechScript, speakText, stopSpeaking } from "@/lib/speech";
 import { useTranslatedMap } from "@/lib/useTranslate";
@@ -135,6 +136,28 @@ export default function FarmerPage() {
 
   useEffect(() => () => stopWebcam(), [stopWebcam]);
 
+  const runUploadLeafPrecheck = useCallback(
+    async (blob: Blob) => {
+      if (demoChoice !== "auto") return;
+      const check = await validateLeafBlob(blob);
+      if (!check.isValid && check.reason) {
+        setPrediction({
+          label: "Not a Maize Leaf",
+          confidence: 0,
+          confidence_pct: 0,
+          is_uncertain: true,
+          is_valid_leaf: false,
+          rejection_reason: check.reason,
+          probabilities: {},
+          model_mode: "upload_precheck",
+          advice: null,
+        });
+        showToast(t("notALeafTitle"), "error");
+      }
+    },
+    [demoChoice, showToast, t]
+  );
+
   const applySelectedFile = (file: File | undefined) => {
     if (!file) return;
     setSelectedBlob(file);
@@ -142,6 +165,7 @@ export default function FarmerPage() {
     setErrorMsg(null);
     setGpsStatus("");
     setPreviewUrl(URL.createObjectURL(file));
+    void runUploadLeafPrecheck(file);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -196,6 +220,7 @@ export default function FarmerPage() {
         setErrorMsg(null);
         setPreviewUrl(URL.createObjectURL(blob));
         stopWebcam();
+        void runUploadLeafPrecheck(blob);
       },
       "image/jpeg",
       0.9
@@ -219,7 +244,15 @@ export default function FarmerPage() {
             treatment: staticTr?.treatment ?? advice.treatment.map(tr),
           }
         : null;
-      const script = buildDiagnosisSpeechScript(result, localized, t("uncertainWarning"), lang);
+      const script = buildDiagnosisSpeechScript(
+        {
+          ...result,
+          rejection_reason: result.rejection_reason ? tr(result.rejection_reason) : null,
+        },
+        localized,
+        t("uncertainWarning"),
+        lang
+      );
       speakText(script, lang, {
         onStart: () => setIsSpeaking(true),
         onEnd: () => setIsSpeaking(false),
@@ -251,6 +284,25 @@ export default function FarmerPage() {
     setGpsStatus("");
     try {
       if (!navigator.onLine) {
+        if (demoChoice === "auto") {
+          const check = await validateLeafBlob(selectedBlob);
+          if (!check.isValid) {
+            const invalidRes: PredictionResult = {
+              label: "Not a Maize Leaf",
+              confidence: 0,
+              confidence_pct: 0,
+              is_uncertain: true,
+              is_valid_leaf: false,
+              rejection_reason: check.reason,
+              probabilities: {},
+              model_mode: "offline_precheck",
+              advice: null,
+            };
+            setPrediction(invalidRes);
+            if (autoSpeak) speakDiagnosis(invalidRes, null);
+            return;
+          }
+        }
         const label = demoChoice !== "auto" && demoChoice !== "low_conf" ? demoChoice : "Common Rust";
         const confidence = demoChoice === "low_conf" ? 0.48 : 0.76;
         const offlineResult: PredictionResult = {
@@ -357,6 +409,7 @@ export default function FarmerPage() {
 
   const staticAdviceTr = prediction ? DISEASE_TRANSLATIONS[lang]?.[prediction.label] : undefined;
   const dynamicTextsToTranslate = [
+    ...(prediction?.rejection_reason ? [prediction.rejection_reason] : []),
     ...(prediction?.advice && !staticAdviceTr
       ? [
           prediction.advice.display_name,
@@ -626,22 +679,41 @@ export default function FarmerPage() {
                     </button>
                     <span
                       className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase ${
-                        prediction.is_uncertain
-                          ? "bg-amber-100 text-amber-800"
-                          : localizedAdvice?.severity === "high"
-                            ? "bg-rose-100 text-rose-700"
-                            : localizedAdvice?.severity === "moderate"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-forest-100 text-forest-700"
+                        prediction.is_valid_leaf === false
+                          ? "bg-rose-100 text-rose-700"
+                          : prediction.is_uncertain
+                            ? "bg-amber-100 text-amber-800"
+                            : localizedAdvice?.severity === "high"
+                              ? "bg-rose-100 text-rose-700"
+                              : localizedAdvice?.severity === "moderate"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-forest-100 text-forest-700"
                       }`}
                     >
-                      {prediction.is_uncertain
-                        ? "Needs Review"
-                        : `${localizedAdvice?.severity ?? "moderate"} risk`}
+                      {prediction.is_valid_leaf === false
+                        ? t("notALeafTitle")
+                        : prediction.is_uncertain
+                          ? "Needs Review"
+                          : `${localizedAdvice?.severity ?? "moderate"} risk`}
                     </span>
                   </div>
                 </div>
 
+                {prediction.is_valid_leaf === false ? (
+                  <div className="mt-4 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+                    <div>
+                      <div className="font-bold">{t("notALeafTitle")}</div>
+                      <p className="mt-1 text-xs leading-relaxed text-rose-800">
+                        {trDynamic(
+                          prediction.rejection_reason ??
+                            "No maize leaf detected. Please point the camera directly at a single maize leaf."
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <>
                 {/* 2x2 Bento Metric Tiles (inspired by Zolve Plant Health) */}
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5">
@@ -807,6 +879,8 @@ export default function FarmerPage() {
                     </p>
                   )}
                 </div>
+                  </>
+                )}
               </section>
             ) : (
               <section className="glass-card flex flex-col justify-center rounded-3xl p-6">

@@ -87,6 +87,18 @@ def test_predict_log_sync_and_agronomist_review_flow(client: TestClient) -> None
     assert low_data["is_uncertain"] is True
     assert low_data["confidence"] < 0.65
 
+    # Non-leaf image (blue wall/object) -> rejected by pre-inference leaf guardrail
+    non_leaf = client.post(
+        "/predict",
+        headers=farmer_headers,
+        files={"file": ("wall.png", _make_png((60, 100, 210)), "image/png")},
+    )
+    assert non_leaf.status_code == 200
+    non_leaf_data = non_leaf.json()
+    assert non_leaf_data["is_valid_leaf"] is False
+    assert non_leaf_data["advice"] is None
+    assert non_leaf_data["rejection_reason"]
+
     # Offline batch sync with idempotent client_id
     sync_payload = {
         "items": [

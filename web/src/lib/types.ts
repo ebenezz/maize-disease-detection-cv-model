@@ -35,6 +35,8 @@ export interface PredictionResult {
   confidence: number;
   confidence_pct: number;
   is_uncertain: boolean;
+  is_valid_leaf?: boolean;
+  rejection_reason?: string | null;
   probabilities: Record<string, number>;
   model_mode: string;
   advice: AdviceEntry | null;

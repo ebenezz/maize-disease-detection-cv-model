@@ -207,6 +207,9 @@ export function buildDiagnosisSpeechScript(
   uncertainWarning: string,
   lang: LanguageCode = "en"
 ): string {
+  if (prediction.is_valid_leaf === false) {
+    return prediction.rejection_reason ?? uncertainWarning;
+  }
   const labels = SPOKEN_LABELS[lang];
   const parts: string[] = [];
   const condition = advice?.display_name ?? prediction.label;

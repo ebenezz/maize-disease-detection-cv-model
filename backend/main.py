@@ -574,7 +574,7 @@ async def predict(
     except Exception as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Invalid image file: {exc}") from exc
 
-    result["advice"] = advice_map.get(result["label"])
+    result["advice"] = advice_map.get(result["label"]) if result.get("is_valid_leaf", True) else None
     return result
 
 

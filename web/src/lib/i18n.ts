@@ -63,6 +63,7 @@ export const UI_STRINGS: Record<LanguageCode, Record<string, string>> = {
     readyHint: "Capture or upload a maize leaf on the left, then click Analyze Leaf.",
     recentScans: "Recent Scans",
     uncertainTitle: "Uncertain Result",
+    notALeafTitle: "Not a Maize Leaf",
     uncertainWarning:
       "Uncertain prediction (< 65%): Please retake the photo closer to the leaf in better natural light. Logging this scan will also flag it for Agronomist review.",
     symptoms: "Key Symptoms",
@@ -187,6 +188,7 @@ export const UI_STRINGS: Record<LanguageCode, Record<string, string>> = {
     readyHint: "በግራ በኩል የበቆሎ ቅጠል ፎቶ ያንሱ እና «ቅጠሉን መርምር» ይጫኑ።",
     recentScans: "የቅርብ ጊዜ ምርመራዎች",
     uncertainTitle: "እርግጠኛ ያልሆነ ውጤት",
+    notALeafTitle: "የበቆሎ ቅጠል አይደለም",
     uncertainWarning:
       "ዝቅተኛ እርግጠኝነት (< 65%): እባክዎ በተሻለ ብርሃን ወደ ቅጠሉ ቀርበው ፎቶውን ይድገሙ። ካስቀመጡት ለግብርና ባለሙያ ይላካል።",
     symptoms: "ዋና ምልክቶች",
@@ -311,6 +313,7 @@ export const UI_STRINGS: Record<LanguageCode, Record<string, string>> = {
     readyHint: "Bitaa irratti suuraa baala boqqolloo kaasiitii 'Baala Sakatta'i' cuqaasi.",
     recentScans: "Sakatta'iinsa Dhihoo",
     uncertainTitle: "Bu'aa Mirkanaa'aa Hin Taane",
+    notALeafTitle: "Baala Boqqolloo Miti",
     uncertainWarning:
       "Mirkaneessi gadi aanaa (< 65%): Maaloo ifa gaarii keessatti baalatti dhiyaadhuu suuraa irra deebi'i. Yoo galmeessite ogeessa qonnaaf ni ergama.",
     symptoms: "Mallattoolee Ijoo",
