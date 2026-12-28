@@ -67,7 +67,7 @@ export async function validateLeafBlob(
         }
       }
 
-      if (hue >= 28 && hue <= 165 && sat >= 0.14 && maxC >= 0.12) {
+      if (hue >= 12 && hue <= 165 && sat >= 0.14 && maxC >= 0.1) {
         plantCount += 1;
         if (inCenter) centerPlantCount += 1;
       }

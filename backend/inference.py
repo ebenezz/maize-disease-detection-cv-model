@@ -66,17 +66,22 @@ class MaizePredictor:
 
         interpreter_cls = None
         try:
-            import tflite_runtime.interpreter as tflite_rt  # type: ignore
+            from ai_edge_litert.interpreter import Interpreter as LiteRtInterpreter  # type: ignore
 
-            interpreter_cls = tflite_rt.Interpreter
+            interpreter_cls = LiteRtInterpreter
         except ImportError:
             try:
-                import tensorflow as tf  # type: ignore
+                import tflite_runtime.interpreter as tflite_rt  # type: ignore
 
-                tf_lite: Any = getattr(tf, "lite")
-                interpreter_cls = tf_lite.Interpreter
+                interpreter_cls = tflite_rt.Interpreter
             except ImportError:
-                interpreter_cls = None
+                try:
+                    import tensorflow as tf  # type: ignore
+
+                    tf_lite: Any = getattr(tf, "lite")
+                    interpreter_cls = tf_lite.Interpreter
+                except ImportError:
+                    interpreter_cls = None
 
         if interpreter_cls is None:
             self._interpreter = None
@@ -168,8 +173,8 @@ class MaizePredictor:
         hue[g_mask] = (60.0 * (((b[g_mask] - r[g_mask]) / delta[g_mask]) + 2.0))
         hue[b_mask] = (60.0 * (((r[b_mask] - g[b_mask]) / delta[b_mask]) + 4.0))
 
-        # Accept healthy greens and diseased yellow-green / olive / tan-brown leaf tones
-        plant_mask = (hue >= 28.0) & (hue <= 165.0) & (sat >= 0.14) & (max_c >= 0.12)
+        # Accept healthy greens and diseased yellow-green / olive / rust-tan / brown leaf tones
+        plant_mask = (hue >= 12.0) & (hue <= 165.0) & (sat >= 0.14) & (max_c >= 0.10)
         plant_ratio = float(plant_mask.mean())
 
         h, w = plant_mask.shape
@@ -235,12 +240,12 @@ class MaizePredictor:
         norm_entropy = self._normalized_entropy(probs_map)
         threshold = threshold_override if threshold_override is not None else config.CONFIDENCE_THRESHOLD
 
-        # If real TFLite model has very low confidence (< 52%) or near-uniform entropy,
+        # If real TFLite model has very low confidence (< 42%) and near-uniform entropy,
         # reject as non-maize rather than showing a misleading disease guess.
         if (
             self.model_mode == "tflite"
             and not demo_override
-            and (confidence < 0.52 or (norm_entropy > 0.88 and margin < 0.15))
+            and (confidence < 0.42 or (norm_entropy > 0.92 and margin < 0.10))
         ):
             return {
                 "label": "Not a Maize Leaf",
