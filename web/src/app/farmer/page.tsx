@@ -36,6 +36,7 @@ import {
 import { DISEASE_TRANSLATIONS } from "@/lib/i18n";
 import { enqueueOfflineLog, listOfflineLogs } from "@/lib/offlineQueue";
 import { buildDiagnosisSpeechScript, speakText, stopSpeaking } from "@/lib/speech";
+import { useTranslatedMap } from "@/lib/useTranslate";
 import type { AdviceEntry, OfflinePendingLog, PredictionResult, ScanLog } from "@/lib/types";
 
 const DEFAULT_COORDS = { lat: 9.03, lng: 38.74 };
@@ -202,13 +203,20 @@ export default function FarmerPage() {
   };
 
   const speakDiagnosis = useCallback(
-    (result: PredictionResult, advice: AdviceEntry | null) => {
+    (
+      result: PredictionResult,
+      advice: AdviceEntry | null,
+      dynamicTranslator?: (s: string) => string
+    ) => {
+      const staticTr = DISEASE_TRANSLATIONS[lang]?.[result.label];
+      const tr = dynamicTranslator ?? ((s: string) => s);
       const localized = advice
         ? {
             ...advice,
-            display_name:
-              DISEASE_TRANSLATIONS[lang]?.[result.label]?.display_name ?? advice.display_name,
-            summary: DISEASE_TRANSLATIONS[lang]?.[result.label]?.summary ?? advice.summary,
+            display_name: staticTr?.display_name ?? tr(advice.display_name),
+            summary: staticTr?.summary ?? tr(advice.summary),
+            symptoms: staticTr?.symptoms ?? advice.symptoms.map(tr),
+            treatment: staticTr?.treatment ?? advice.treatment.map(tr),
           }
         : null;
       const script = buildDiagnosisSpeechScript(result, localized, t("uncertainWarning"));
@@ -347,12 +355,30 @@ export default function FarmerPage() {
     ...logs,
   ];
 
+  const staticAdviceTr = prediction ? DISEASE_TRANSLATIONS[lang]?.[prediction.label] : undefined;
+  const dynamicTextsToTranslate = [
+    ...(prediction?.advice && !staticAdviceTr
+      ? [
+          prediction.advice.display_name,
+          prediction.advice.summary,
+          ...prediction.advice.symptoms,
+          ...prediction.advice.treatment,
+        ]
+      : []),
+    ...logs.slice(0, 6).flatMap((l) => [l.notes, l.review_notes]),
+  ];
+  const trDynamic = useTranslatedMap(dynamicTextsToTranslate, lang);
+
   const localizedAdvice = prediction?.advice
     ? {
         ...prediction.advice,
         display_name:
-          DISEASE_TRANSLATIONS[lang]?.[prediction.label]?.display_name ?? prediction.advice.display_name,
-        summary: DISEASE_TRANSLATIONS[lang]?.[prediction.label]?.summary ?? prediction.advice.summary,
+          staticAdviceTr?.display_name ?? trDynamic(prediction.advice.display_name),
+        summary: staticAdviceTr?.summary ?? trDynamic(prediction.advice.summary),
+        symptoms:
+          staticAdviceTr?.symptoms ?? prediction.advice.symptoms.map((s) => trDynamic(s)),
+        treatment:
+          staticAdviceTr?.treatment ?? prediction.advice.treatment.map((s) => trDynamic(s)),
       }
     : null;
 
@@ -562,7 +588,7 @@ export default function FarmerPage() {
                           stopSpeaking();
                           setIsSpeaking(false);
                         } else {
-                          speakDiagnosis(prediction, prediction.advice);
+                          speakDiagnosis(prediction, prediction.advice, trDynamic);
                         }
                       }}
                       className={`print:hidden inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${

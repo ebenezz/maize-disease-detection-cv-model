@@ -1,5 +1,6 @@
 """FastAPI application for Maize Leaf Doctor (Phase 1 + Phase 2)."""
 
+import asyncio
 import base64
 import csv
 import io
@@ -12,6 +13,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import httpx
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Response, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
@@ -88,6 +90,12 @@ class ModelSettingsRequest(BaseModel):
 class SupportMessageRequest(BaseModel):
     kind: str = Field(pattern="^(issue|feedback)$")
     subject: str = Field(min_length=2, max_length=120)
+
+
+class TranslateBatchRequest(BaseModel):
+    texts: list[str] = Field(min_length=1, max_length=50)
+    target_lang: str = Field(pattern="^(en|am|om)$")
+    source_lang: str = Field(default="auto", max_length=10)
     message: str = Field(min_length=3, max_length=1000)
 
 
@@ -1021,3 +1029,91 @@ def list_support_messages(
     with get_db() as conn:
         rows = conn.execute("SELECT * FROM support_messages ORDER BY id DESC LIMIT 100").fetchall()
     return [dict(r) for r in rows]
+
+
+_TRANSLATION_CACHE: dict[tuple[str, str], str] = {}
+_MAX_TRANSLATION_CACHE = 2000
+
+
+async def _google_translate_one(
+    client: httpx.AsyncClient,
+    text: str,
+    target_lang: str,
+    source_lang: str = "auto",
+) -> str:
+    cleaned = text.strip()
+    if not cleaned:
+        return text
+    if target_lang == source_lang:
+        return text
+    cache_key = (target_lang, cleaned)
+    if cache_key in _TRANSLATION_CACHE:
+        return _TRANSLATION_CACHE[cache_key]
+
+    api_key = os.environ.get("GOOGLE_TRANSLATE_API_KEY", "").strip()
+    translated = text
+    try:
+        if api_key:
+            params: dict[str, Any] = {
+                "q": cleaned,
+                "target": target_lang,
+                "format": "text",
+                "key": api_key,
+            }
+            if source_lang != "auto":
+                params["source"] = source_lang
+            resp = await client.post(
+                "https://translation.googleapis.com/language/translate/v2",
+                params=params,
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                items = data.get("data", {}).get("translations", [])
+                if items and items[0].get("translatedText"):
+                    translated = items[0]["translatedText"]
+        else:
+            resp = await client.get(
+                "https://translate.googleapis.com/translate_a/single",
+                params={
+                    "client": "gtx",
+                    "sl": source_lang,
+                    "tl": target_lang,
+                    "dt": "t",
+                    "q": cleaned,
+                },
+            )
+            if resp.status_code == 200:
+                payload = resp.json()
+                if isinstance(payload, list) and payload and isinstance(payload[0], list):
+                    joined = "".join(
+                        chunk[0] for chunk in payload[0] if isinstance(chunk, list) and chunk and chunk[0]
+                    )
+                    if joined.strip():
+                        translated = joined
+    except Exception:
+        translated = text
+
+    if len(_TRANSLATION_CACHE) >= _MAX_TRANSLATION_CACHE:
+        _TRANSLATION_CACHE.clear()
+    _TRANSLATION_CACHE[cache_key] = translated
+    return translated
+
+
+@app.post("/translate")
+async def translate_batch(body: TranslateBatchRequest) -> dict[str, Any]:
+    """Translate dynamic UI/DB strings via Google Translate with in-memory caching."""
+    unique_texts = list(dict.fromkeys(t for t in body.texts if isinstance(t, str)))
+    if not unique_texts:
+        return {"target_lang": body.target_lang, "translations": {}}
+
+    async with httpx.AsyncClient(timeout=6.0) as client:
+        results = await asyncio.gather(
+            *(
+                _google_translate_one(client, item, body.target_lang, body.source_lang)
+                for item in unique_texts
+            )
+        )
+    return {
+        "target_lang": body.target_lang,
+        "translations": dict(zip(unique_texts, results)),
+    }

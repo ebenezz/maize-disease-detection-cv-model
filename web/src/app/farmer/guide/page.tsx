@@ -8,6 +8,7 @@ import { RoleGuard } from "@/components/RoleGuard";
 import { fetchAdviceMap } from "@/lib/api";
 import { DISEASE_TRANSLATIONS } from "@/lib/i18n";
 import { buildGuideSpeechScript, speakText, stopSpeaking } from "@/lib/speech";
+import { useTranslatedMap } from "@/lib/useTranslate";
 import type { AdviceEntry } from "@/lib/types";
 
 export default function FarmerDiseaseGuidePage() {
@@ -27,6 +28,13 @@ export default function FarmerDiseaseGuidePage() {
       .catch((err) => showToast(err instanceof Error ? err.message : "Failed to load guide", "error"))
       .finally(() => setLoading(false));
   }, [showToast]);
+
+  const customAdviceStrings = Object.entries(adviceMap).flatMap(([key, entry]) =>
+    DISEASE_TRANSLATIONS[lang]?.[key]
+      ? []
+      : [entry.display_name, entry.summary, ...entry.symptoms, ...entry.treatment]
+  );
+  const trDynamic = useTranslatedMap(customAdviceStrings, lang);
 
   const entries = Object.entries(adviceMap).filter(([key, entry]) => {
     if (!searchQuery.trim()) return true;
@@ -86,13 +94,15 @@ export default function FarmerDiseaseGuidePage() {
           <div className="grid gap-4 md:grid-cols-2">
             {entries.map(([key, entry]) => {
               const localized = DISEASE_TRANSLATIONS[lang]?.[key];
+              const displayName = localized?.display_name ?? trDynamic(entry.display_name);
+              const summaryText = localized?.summary ?? trDynamic(entry.summary);
+              const symptomsList = localized?.symptoms ?? entry.symptoms.map((s) => trDynamic(s));
+              const treatmentList = localized?.treatment ?? entry.treatment.map((s) => trDynamic(s));
               return (
                 <article key={key} className="glass-card flex flex-col justify-between rounded-3xl p-6">
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-lg font-bold text-forest-700">
-                        {localized?.display_name ?? entry.display_name}
-                      </h3>
+                      <h3 className="text-lg font-bold text-forest-700">{displayName}</h3>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -103,11 +113,11 @@ export default function FarmerDiseaseGuidePage() {
                               return;
                             }
                             const script = buildGuideSpeechScript(
-                              localized?.display_name ?? entry.display_name,
+                              displayName,
                               entry.severity,
-                              localized?.summary ?? entry.summary,
-                              entry.symptoms,
-                              entry.treatment
+                              summaryText,
+                              symptomsList,
+                              treatmentList
                             );
                             speakText(script, lang, {
                               onStart: () => setSpeakingKey(key),
@@ -145,7 +155,7 @@ export default function FarmerDiseaseGuidePage() {
                       </div>
                     </div>
 
-                    <p className="mt-2 text-sm text-slate-600">{localized?.summary ?? entry.summary}</p>
+                    <p className="mt-2 text-sm text-slate-600">{summaryText}</p>
 
                     <div className="mt-4 space-y-3">
                       <div className="rounded-xl bg-slate-50 p-3">
@@ -153,7 +163,7 @@ export default function FarmerDiseaseGuidePage() {
                           {t("symptoms")}
                         </h4>
                         <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-slate-700">
-                          {entry.symptoms.map((sym) => (
+                          {symptomsList.map((sym) => (
                             <li key={sym}>{sym}</li>
                           ))}
                         </ul>
@@ -164,7 +174,7 @@ export default function FarmerDiseaseGuidePage() {
                           {t("treatment")}
                         </h4>
                         <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-slate-700">
-                          {entry.treatment.map((step) => (
+                          {treatmentList.map((step) => (
                             <li key={step}>{step}</li>
                           ))}
                         </ul>

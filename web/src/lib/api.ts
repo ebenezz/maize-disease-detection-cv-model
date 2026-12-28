@@ -392,3 +392,83 @@ export async function fetchConfusionMatrixBlobUrl(): Promise<string | null> {
   const blob = await res.blob();
   return URL.createObjectURL(blob);
 }
+
+const CLIENT_TR_CACHE_KEY = "maize_tr_cache_v1";
+const memoryTrCache = new Map<string, string>();
+let trCacheHydrated = false;
+
+function hydrateTrCache() {
+  if (trCacheHydrated || typeof window === "undefined") return;
+  trCacheHydrated = true;
+  try {
+    const raw = localStorage.getItem(CLIENT_TR_CACHE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Record<string, string>;
+    Object.entries(parsed).forEach(([k, v]) => memoryTrCache.set(k, v));
+  } catch {
+    // Ignore corrupt localStorage cache
+  }
+}
+
+function persistTrCache() {
+  if (typeof window === "undefined") return;
+  try {
+    const entries = Array.from(memoryTrCache.entries()).slice(-500);
+    localStorage.setItem(CLIENT_TR_CACHE_KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function getCachedTranslation(text: string, targetLang: string): string | null {
+  hydrateTrCache();
+  return memoryTrCache.get(`${targetLang}:${text.trim()}`) ?? null;
+}
+
+export async function translateTexts(
+  texts: string[],
+  targetLang: "en" | "am" | "om"
+): Promise<Record<string, string>> {
+  hydrateTrCache();
+  const unique = Array.from(new Set(texts.map((t) => t.trim()).filter(Boolean)));
+  const result: Record<string, string> = {};
+  if (!unique.length) return result;
+
+  const missing: string[] = [];
+  for (const item of unique) {
+    if (targetLang === "en") {
+      result[item] = item;
+      continue;
+    }
+    const cached = memoryTrCache.get(`${targetLang}:${item}`);
+    if (cached) {
+      result[item] = cached;
+    } else {
+      missing.push(item);
+    }
+  }
+
+  if (!missing.length || (typeof navigator !== "undefined" && !navigator.onLine)) {
+    return result;
+  }
+
+  for (let i = 0; i < missing.length; i += 40) {
+    const batch = missing.slice(i, i + 40);
+    try {
+      const res = await apiFetch<{ translations: Record<string, string> }>("/translate", {
+        method: "POST",
+        body: JSON.stringify({ texts: batch, target_lang: targetLang }),
+      });
+      for (const [src, dst] of Object.entries(res.translations ?? {})) {
+        if (dst) {
+          memoryTrCache.set(`${targetLang}:${src}`, dst);
+          result[src] = dst;
+        }
+      }
+    } catch {
+      for (const src of batch) result[src] = src;
+    }
+  }
+  persistTrCache();
+  return result;
+}

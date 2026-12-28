@@ -11,6 +11,7 @@ import { ImageLightbox } from "@/components/ImageLightbox";
 import { RoleGuard } from "@/components/RoleGuard";
 import { deleteScanLog, fetchLogs } from "@/lib/api";
 import { listOfflineLogs } from "@/lib/offlineQueue";
+import { useTranslatedMap } from "@/lib/useTranslate";
 import type { OfflinePendingLog, ScanLog } from "@/lib/types";
 
 function downloadFarmerCsv(rows: ScanLog[]): void {
@@ -48,9 +49,13 @@ function downloadFarmerCsv(rows: ScanLog[]): void {
 }
 
 export default function FarmerHistoryPage() {
-  const { user, isOnline, t, showToast } = useAppContext();
+  const { user, lang, isOnline, t, showToast } = useAppContext();
   const [logs, setLogs] = useState<ScanLog[]>([]);
   const [offlineLogs, setOfflineLogs] = useState<OfflinePendingLog[]>([]);
+  const trDynamic = useTranslatedMap(
+    logs.flatMap((l) => [l.notes, l.review_notes]),
+    lang
+  );
   const [diseaseFilter, setDiseaseFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [plotFilter, setPlotFilter] = useState("all");
@@ -388,7 +393,9 @@ export default function FarmerHistoryPage() {
                               </span>
                             </div>
                             <div className="mt-0.5">
-                              {entry.review_notes || `Confirmed as ${entry.verified_label ?? entry.disease}.`}
+                              {entry.review_notes
+                                ? trDynamic(entry.review_notes)
+                                : `Confirmed as ${entry.verified_label ?? entry.disease}.`}
                             </div>
                           </div>
                         )}

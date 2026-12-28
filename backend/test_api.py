@@ -316,3 +316,17 @@ def test_agronomist_retake_and_advisory_broadcast(client: TestClient) -> None:
     titles = [n["title"] for n in notifs]
     assert any("Photo Retake Requested" in t for t in titles)
     assert any("Field Advisory: Scout for Rust" in t for t in titles)
+
+
+def test_translate_batch_endpoint(client):
+    res = client.post(
+        "/translate",
+        json={"texts": ["Healthy leaf", "Apply fungicide"], "target_lang": "am", "source_lang": "en"},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["target_lang"] == "am"
+    assert set(body["translations"].keys()) == {"Healthy leaf", "Apply fungicide"}
+
+    bad = client.post("/translate", json={"texts": ["Hello"], "target_lang": "fr"})
+    assert bad.status_code == 422

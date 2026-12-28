@@ -36,6 +36,7 @@ import {
   submitSupportMessage,
 } from "@/lib/api";
 import { LANGUAGE_LABELS, type LanguageCode } from "@/lib/i18n";
+import { useTranslatedMap } from "@/lib/useTranslate";
 import type { NotificationItem, Role, ScanLog } from "@/lib/types";
 import { useAppContext } from "./AppProvider";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -81,6 +82,10 @@ export function AppHeader() {
   const [sendingSupport, setSendingSupport] = useState(false);
   const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const trNotif = useTranslatedMap(
+    notifications.flatMap((n) => [n.title, n.message]),
+    lang
+  );
 
   const loadSidebarData = useCallback(async () => {
     if (!user || !navigator.onLine) return;
@@ -604,10 +609,12 @@ export function AppHeader() {
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-slate-900">{item.title}</span>
+                            <span className="text-xs font-bold text-slate-900">
+                              {trNotif(item.title)}
+                            </span>
                             {!item.is_read && <span className="h-2 w-2 rounded-full bg-amber-600" />}
                           </div>
-                          <p className="mt-0.5 text-xs text-slate-600">{item.message}</p>
+                          <p className="mt-0.5 text-xs text-slate-600">{trNotif(item.message)}</p>
                         </button>
                       ))
                     )}

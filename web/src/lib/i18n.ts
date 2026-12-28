@@ -383,43 +383,123 @@ export const UI_STRINGS: Record<LanguageCode, Record<string, string>> = {
 
 export const DISEASE_TRANSLATIONS: Record<
   LanguageCode,
-  Record<string, { display_name: string; summary?: string }>
+  Record<
+    string,
+    {
+      display_name: string;
+      summary?: string;
+      symptoms?: string[];
+      treatment?: string[];
+    }
+  >
 > = {
   en: {},
   am: {
     Healthy: {
       display_name: "ጤናማ (Healthy)",
       summary: "ቅጠሉ ጤናማ እና ወጥ አረንጓዴ ቀለም ያለው ነው።",
+      symptoms: [
+        "ወጥ የሆነ አረንጓዴ ቅጠል",
+        "የደረቁ ነጠብጣቦች፣ መስመሮች ወይም የዝገት ምልክቶች የሉም",
+      ],
+      treatment: [
+        "ምንም ዓይነት ኬሚካላዊ ሕክምና አያስፈልግም።",
+        "በየ5–7 ቀናት በተለይም ከሞቃትና እርጥበት አየር በኋላ ማሳውን መፈተሽዎን ይቀጥሉ።",
+        "የተመጣጠነ ማዳበሪያ እና ትክክለኛ የውሃ ማፍሰሻ ይጠብቁ።",
+      ],
     },
     "Common Rust": {
       display_name: "የበቆሎ ዝገት (Common Rust)",
       summary: "በቅጠሉ ላይ ቡናማ-ቀይ ነጠብጣቦችን የሚፈጥር የፈንገስ በሽታ።",
+      symptoms: [
+        "በቅጠሉ የላይኛው እና የታችኛው ክፍል ላይ ትናንሽ ቡናማ-ቀይ ነጠብጣቦች",
+        "ነጠብጣቦቹ ሲፈነዱ የዝገት ቀለም ያለው ዱቄት ይወጣል",
+      ],
+      treatment: [
+        "ስርጭቱን ይከታተሉ፤ በበሰሉ ተክሎች ላይ ቀላል ኢንፌክሽን መድኃኒት አይፈልግም።",
+        "በወጣት በቆሎ ላይ ከበረታ የሚመከር የፈንገስ መድኃኒት (azoxystrobin ወይም propiconazole) በመመሪያው መሠረት ይርጩ።",
+        "በሚቀጥለው ወቅት የዝገት በሽታን የሚቋቋሙ የበቆሎ ዝርያዎችን ይዝሩ።",
+      ],
     },
     "Gray Leaf Spot": {
       display_name: "ግራጫ ቅጠል ነጠብጣብ (Gray Leaf Spot)",
       summary: "በቅጠል ጅራቶች መካከል አራት ማዕዘን ግራጫ ምልክቶችን የሚፈጥር የፈንገስ በሽታ።",
+      symptoms: [
+        "በትይዩ የቅጠል ጅራቶች የተገደቡ ጠባብ አራት ማዕዘን ግራጫ-ቡናማ ነጠብጣቦች",
+        "ነጠብጣቦቹ ተቀላቅለው በመጀመሪያ የታችኛውን ቅጠሎች ያደርቃሉ",
+      ],
+      treatment: [
+        "በሽታው ወደ ራስ ቅጠል ከደረሰ የሚመከር የፈንገስ መድኃኒት ይርጩ።",
+        "የበሽታውን ምንጭ ለመቀነስ በቆሎን ከሌሎች ሰብሎች (ለምሳሌ አኩሪ አተር ወይም ባቄላ) ጋር ያፈራርቁ።",
+        "የተበከለውን የሰብል ቅሪት ያስወግዱ ወይም ይረሱ እና የሚቋቋሙ ዝርያዎችን ይምረጡ።",
+      ],
     },
     "Northern Leaf Blight": {
       display_name: "ሰሜናዊ ቅጠል አቃፊ (Northern Leaf Blight)",
       summary: "ረጅም የሲጋራ ቅርጽ ያላቸው ግራጫ-ቡናማ ነጠብጣቦችን የሚፈጥር በሽታ።",
+      symptoms: [
+        "ትላልቅ (2.5–15 ሴ.ሜ) የሲጋራ ቅርጽ ያላቸው ግራጫ-አረንጓዴ ወይም ቡናማ ነጠብጣቦች",
+        "እርጥበት ባለበት አየር በነጠብጣቦቹ ላይ ጥቁር-ወይራ ቀለም ያለው ፈንገስ ይታያል",
+      ],
+      treatment: [
+        "በሽታው በላይኞቹ ቅጠሎች ላይ ቀድሞ ከታየ የሚመከር የፈንገስ መድኃኒት ይርጩ።",
+        "ከመኸር በኋላ በጣም የተበከሉ የሰብል ቅሪቶችን ያስወግዱ ወይም በጥልቀት ይረሱ።",
+        "በሽታውን የሚቋቋሙ የበቆሎ ዝርያዎችን ይጠቀሙ እና የ1–2 ዓመት የሰብል ፈረቃ ያድርጉ።",
+      ],
     },
   },
   om: {
     Healthy: {
       display_name: "Fayyaa (Healthy)",
       summary: "Baalli boqqolloo magariisa qulqulluu fi dhibee irraa bilisa fakkaata.",
+      symptoms: [
+        "Baala magariisa walfakkaataa fi qulqulluu",
+        "Tuqaa gogaa, sarara ykn daalachaa hin qabu",
+      ],
+      treatment: [
+        "Yaaliin keemikaalaa hin barbaachisu.",
+        "Guyyaa 5–7 keessatti, keessattuu haala qilleensaa ho'aa fi jiidhaa booda oyiruu keessan sakatta'aa.",
+        "Xaa'oo madaalamaa fi yaa'insa bishaanii sirrii eegaa.",
+      ],
     },
     "Common Rust": {
       display_name: "Daalachaa Boqqolloo (Common Rust)",
       summary: "Dhibee fangasii baala irratti tuqaa magaalaa-diimaa uumu.",
+      symptoms: [
+        "Tuqaa xixiqqoo magaalaa-diimaa fuula baalaa gubbaa fi jala irratti mul'atan",
+        "Tuqaan kun yoo dhoo'u daakuu bifa daalachaa baasa",
+      ],
+      treatment: [
+        "Tamsa'ina isaa hordofaa; biqiltuu bilchaate irratti yaalii salphaan hin barbaachisu.",
+        "Boqqolloo reefuu biqile irratti yoo cime qoricha fangasii gorfamu (azoxystrobin ykn propiconazole) biifaa.",
+        "Bara itti aanu sanyii boqqolloo daalachaa dandamatu dhaabaa.",
+      ],
     },
     "Gray Leaf Spot": {
       display_name: "Tuqaa Daalachaa (Gray Leaf Spot)",
       summary: "Dhibee fangasii sarara baalaa gidduutti tuqaa daalachaa qajeelaa uumu.",
+      symptoms: [
+        "Tuqaa dhiphoo rog-arfee daalachaa sarara baalaatiin daangeffaman",
+        "Tuqaawwan walitti makamuun baala jalaa dursa gogsu",
+      ],
+      treatment: [
+        "Dhibeen baala gubbaa yoo gahe qoricha fangasii gorfamu biifaa.",
+        "Madda dhibee hir'isuuf boqqolloo midhaan biroo (kan akka baaqelaa ykn atara) waliin naanneessaa.",
+        "Haftee midhaanii dhibeedhaan faalame qulqulleessaa fi sanyii dandamatu filadhaa.",
+      ],
     },
     "Northern Leaf Blight": {
       display_name: "Goginsa Baalaa Kaabaa (Northern Leaf Blight)",
       summary: "Dhibee baala irratti mallattoo dheeraa bifa sigaaraa qabu uumu.",
+      symptoms: [
+        "Mallattoo gurguddoo (2.5–15 cm) bifa sigaaraa magariisa-daalachaa ykn magaalaa",
+        "Haala qilleensa jiidhaa keessatti mallattoo irratti fangasiin gurraacha'aan ni mul'ata",
+      ],
+      treatment: [
+        "Dhibeen baala gubbaa irratti yoo mul'ate dursitanii qoricha fangasii biifaa.",
+        "Erga sassaabamee booda haftee midhaanii faalame balleessaa ykn gadi fageessaa qotaa.",
+        "Sanyii boqqolloo dhibee dandamatu fayyadamaa fi waggaa 1–2 midhaan naanneessaa.",
+      ],
     },
   },
 };
