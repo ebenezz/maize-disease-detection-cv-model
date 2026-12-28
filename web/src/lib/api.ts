@@ -128,9 +128,43 @@ export async function resetPasswordRequest(
   });
 }
 
+async function resizeImageForPrediction(file: Blob, maxDim = 640): Promise<Blob> {
+  if (typeof document === "undefined" || file.size < 350_000) {
+    return file;
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Image decode failed"));
+      el.src = url;
+    });
+    const longest = Math.max(img.naturalWidth || 1, img.naturalHeight || 1);
+    const scale = Math.min(1, maxDim / longest);
+    const width = Math.max(1, Math.round((img.naturalWidth || maxDim) * scale));
+    const height = Math.max(1, Math.round((img.naturalHeight || maxDim) * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(img, 0, 0, width, height);
+    const resized = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.88)
+    );
+    return resized ?? file;
+  } catch {
+    return file;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export async function predictLeafImage(file: Blob, demoOverride?: string): Promise<PredictionResult> {
+  const payloadBlob = await resizeImageForPrediction(file);
   const form = new FormData();
-  form.append("file", file, "leaf.jpg");
+  form.append("file", payloadBlob, "leaf.jpg");
   if (demoOverride && demoOverride !== "auto") {
     form.append("demo_override", demoOverride);
   }

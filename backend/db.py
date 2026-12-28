@@ -3,6 +3,7 @@
 import json
 import re
 import sqlite3
+import threading
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -121,9 +122,26 @@ def _connect(db_path: Path | None = None) -> Any:
     return conn
 
 
+def _target_key(db_path: Path | None = None) -> str:
+    if _is_postgres(db_path):
+        return f"pg:{config.DATABASE_URL}"
+    return f"sqlite:{(db_path or config.DB_PATH).resolve()}"
+
+
+_INITIALIZED_TARGETS: set[str] = set()
+_INIT_LOCK = threading.Lock()
+
+
 @contextmanager
-def get_db(db_path: Path | None = None) -> Generator[Any, None, None]:
+def get_db(db_path: Path | None = None, _initializing: bool = False) -> Generator[Any, None, None]:
     """Yield a transactional database connection (Supabase Postgres or local SQLite)."""
+    if not _initializing:
+        key = _target_key(db_path)
+        if key not in _INITIALIZED_TARGETS:
+            from .auth import hash_password
+
+            init_db(hash_password, db_path)
+
     conn = _connect(db_path)
     try:
         yield conn
@@ -202,28 +220,118 @@ def _init_postgres_schema(conn: _PgConnectionWrapper) -> None:
     conn.executescript(schema_path.read_text(encoding="utf-8"))
 
 
-def init_db(hash_password_fn, db_path: Path | None = None) -> None:
-    """Create schema if missing (Postgres or SQLite) and seed initial users and treatment advice."""
-    with get_db(db_path) as conn:
-        if _is_postgres(db_path):
-            _init_postgres_schema(conn)
-            _seed_users(conn, hash_password_fn)
-            _seed_advice(conn)
-            return
+def _init_sqlite_schema(conn: Any) -> None:
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL,
+            role TEXT NOT NULL CHECK (role IN ('farmer', 'agronomist', 'super_admin')),
+            is_active INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL
+        );
 
+        CREATE TABLE IF NOT EXISTS scan_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            farmer_name TEXT NOT NULL,
+            disease TEXT NOT NULL,
+            confidence REAL NOT NULL,
+            is_uncertain INTEGER NOT NULL DEFAULT 0,
+            lat REAL NOT NULL,
+            lng REAL NOT NULL,
+            plot_name TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            image_data_url TEXT,
+            review_status TEXT NOT NULL DEFAULT 'auto_accepted'
+                CHECK (review_status IN ('auto_accepted', 'pending_review', 'verified', 'overridden', 'retake_requested')),
+            verified_label TEXT,
+            reviewed_by TEXT,
+            reviewed_at TEXT,
+            review_notes TEXT NOT NULL DEFAULT '',
+            review_urgency TEXT NOT NULL DEFAULT 'monitor',
+            client_id TEXT UNIQUE,
+            timestamp TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS treatment_advice (
+            disease_key TEXT PRIMARY KEY,
+            display_name TEXT NOT NULL,
+            severity TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            symptoms_json TEXT NOT NULL,
+            treatment_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS password_resets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL,
+            reset_code TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            used INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS audit_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            actor_id INTEGER,
+            actor_name TEXT NOT NULL,
+            action TEXT NOT NULL,
+            target TEXT NOT NULL DEFAULT '',
+            details TEXT NOT NULL DEFAULT '',
+            timestamp TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS app_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            message TEXT NOT NULL,
+            link TEXT NOT NULL DEFAULT '',
+            is_read INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS support_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            user_name TEXT NOT NULL,
+            kind TEXT NOT NULL CHECK (kind IN ('issue', 'feedback')),
+            subject TEXT NOT NULL,
+            message TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_scan_logs_disease ON scan_logs(disease);
+        CREATE INDEX IF NOT EXISTS idx_scan_logs_review ON scan_logs(review_status);
+        CREATE INDEX IF NOT EXISTS idx_scan_logs_user ON scan_logs(user_id);
+        """
+    )
+    user_cols = {row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+    if "is_active" not in user_cols:
+        conn.execute("ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
+    log_cols = {row["name"] for row in conn.execute("PRAGMA table_info(scan_logs)").fetchall()}
+    if "plot_name" not in log_cols:
+        conn.execute("ALTER TABLE scan_logs ADD COLUMN plot_name TEXT NOT NULL DEFAULT ''")
+    if "review_urgency" not in log_cols:
+        conn.execute("ALTER TABLE scan_logs ADD COLUMN review_urgency TEXT NOT NULL DEFAULT 'monitor'")
+    table_sql_row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'scan_logs'"
+    ).fetchone()
+    if table_sql_row and "retake_requested" not in (table_sql_row["sql"] or ""):
         conn.executescript(
             """
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                email TEXT NOT NULL UNIQUE,
-                password_hash TEXT NOT NULL,
-                role TEXT NOT NULL CHECK (role IN ('farmer', 'agronomist', 'super_admin')),
-                is_active INTEGER NOT NULL DEFAULT 1,
-                created_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS scan_logs (
+            PRAGMA foreign_keys = OFF;
+            ALTER TABLE scan_logs RENAME TO scan_logs_old;
+            CREATE TABLE scan_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
                 farmer_name TEXT NOT NULL,
@@ -245,125 +353,39 @@ def init_db(hash_password_fn, db_path: Path | None = None) -> None:
                 client_id TEXT UNIQUE,
                 timestamp TEXT NOT NULL
             );
-
-            CREATE TABLE IF NOT EXISTS treatment_advice (
-                disease_key TEXT PRIMARY KEY,
-                display_name TEXT NOT NULL,
-                severity TEXT NOT NULL,
-                summary TEXT NOT NULL,
-                symptoms_json TEXT NOT NULL,
-                treatment_json TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS password_resets (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                email TEXT NOT NULL,
-                reset_code TEXT NOT NULL,
-                expires_at TEXT NOT NULL,
-                used INTEGER NOT NULL DEFAULT 0,
-                created_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS audit_logs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                actor_id INTEGER,
-                actor_name TEXT NOT NULL,
-                action TEXT NOT NULL,
-                target TEXT NOT NULL DEFAULT '',
-                details TEXT NOT NULL DEFAULT '',
-                timestamp TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS app_settings (
-                key TEXT PRIMARY KEY,
-                value TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS notifications (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-                title TEXT NOT NULL,
-                message TEXT NOT NULL,
-                link TEXT NOT NULL DEFAULT '',
-                is_read INTEGER NOT NULL DEFAULT 0,
-                created_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS support_messages (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-                user_name TEXT NOT NULL,
-                kind TEXT NOT NULL CHECK (kind IN ('issue', 'feedback')),
-                subject TEXT NOT NULL,
-                message TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            );
-
+            INSERT INTO scan_logs (
+                id, user_id, farmer_name, disease, confidence, is_uncertain,
+                lat, lng, plot_name, notes, image_data_url, review_status,
+                verified_label, reviewed_by, reviewed_at, review_notes,
+                review_urgency, client_id, timestamp
+            )
+            SELECT
+                id, user_id, farmer_name, disease, confidence, is_uncertain,
+                lat, lng, plot_name, notes, image_data_url, review_status,
+                verified_label, reviewed_by, reviewed_at, review_notes,
+                review_urgency, client_id, timestamp
+            FROM scan_logs_old;
+            DROP TABLE scan_logs_old;
             CREATE INDEX IF NOT EXISTS idx_scan_logs_disease ON scan_logs(disease);
             CREATE INDEX IF NOT EXISTS idx_scan_logs_review ON scan_logs(review_status);
             CREATE INDEX IF NOT EXISTS idx_scan_logs_user ON scan_logs(user_id);
+            PRAGMA foreign_keys = ON;
             """
         )
-        user_cols = {row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
-        if "is_active" not in user_cols:
-            conn.execute("ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
-        log_cols = {row["name"] for row in conn.execute("PRAGMA table_info(scan_logs)").fetchall()}
-        if "plot_name" not in log_cols:
-            conn.execute("ALTER TABLE scan_logs ADD COLUMN plot_name TEXT NOT NULL DEFAULT ''")
-        if "review_urgency" not in log_cols:
-            conn.execute("ALTER TABLE scan_logs ADD COLUMN review_urgency TEXT NOT NULL DEFAULT 'monitor'")
-        table_sql_row = conn.execute(
-            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'scan_logs'"
-        ).fetchone()
-        if table_sql_row and "retake_requested" not in (table_sql_row["sql"] or ""):
-            conn.executescript(
-                """
-                PRAGMA foreign_keys = OFF;
-                ALTER TABLE scan_logs RENAME TO scan_logs_old;
-                CREATE TABLE scan_logs (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-                    farmer_name TEXT NOT NULL,
-                    disease TEXT NOT NULL,
-                    confidence REAL NOT NULL,
-                    is_uncertain INTEGER NOT NULL DEFAULT 0,
-                    lat REAL NOT NULL,
-                    lng REAL NOT NULL,
-                    plot_name TEXT NOT NULL DEFAULT '',
-                    notes TEXT NOT NULL DEFAULT '',
-                    image_data_url TEXT,
-                    review_status TEXT NOT NULL DEFAULT 'auto_accepted'
-                        CHECK (review_status IN ('auto_accepted', 'pending_review', 'verified', 'overridden', 'retake_requested')),
-                    verified_label TEXT,
-                    reviewed_by TEXT,
-                    reviewed_at TEXT,
-                    review_notes TEXT NOT NULL DEFAULT '',
-                    review_urgency TEXT NOT NULL DEFAULT 'monitor',
-                    client_id TEXT UNIQUE,
-                    timestamp TEXT NOT NULL
-                );
-                INSERT INTO scan_logs (
-                    id, user_id, farmer_name, disease, confidence, is_uncertain,
-                    lat, lng, plot_name, notes, image_data_url, review_status,
-                    verified_label, reviewed_by, reviewed_at, review_notes,
-                    review_urgency, client_id, timestamp
-                )
-                SELECT
-                    id, user_id, farmer_name, disease, confidence, is_uncertain,
-                    lat, lng, plot_name, notes, image_data_url, review_status,
-                    verified_label, reviewed_by, reviewed_at, review_notes,
-                    review_urgency, client_id, timestamp
-                FROM scan_logs_old;
-                DROP TABLE scan_logs_old;
-                CREATE INDEX IF NOT EXISTS idx_scan_logs_disease ON scan_logs(disease);
-                CREATE INDEX IF NOT EXISTS idx_scan_logs_review ON scan_logs(review_status);
-                CREATE INDEX IF NOT EXISTS idx_scan_logs_user ON scan_logs(user_id);
-                PRAGMA foreign_keys = ON;
-                """
-            )
-        _seed_users(conn, hash_password_fn)
-        _seed_advice(conn)
+
+
+def init_db(hash_password_fn, db_path: Path | None = None) -> None:
+    """Create schema if missing (Postgres or SQLite) and seed initial users and treatment advice."""
+    key = _target_key(db_path)
+    with _INIT_LOCK:
+        with get_db(db_path, _initializing=True) as conn:
+            if _is_postgres(db_path):
+                _init_postgres_schema(conn)
+            else:
+                _init_sqlite_schema(conn)
+            _seed_users(conn, hash_password_fn)
+            _seed_advice(conn)
+            _INITIALIZED_TARGETS.add(key)
 
 
 def serialize_advice_row(row: Any) -> dict[str, Any]:
