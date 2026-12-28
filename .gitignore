@@ -26,3 +26,6 @@ ml/logs/
 Thumbs.db
 .vscode/
 .idea/
+
+# Environment variables
+.env

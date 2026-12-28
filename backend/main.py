@@ -34,6 +34,7 @@ from .db import (
     utc_now_iso,
 )
 from .inference import predictor
+from .storage import upload_leaf_image_if_configured
 
 
 @asynccontextmanager
@@ -179,6 +180,7 @@ def _insert_log_record(conn, user: dict[str, Any], body: CreateLogRequest) -> di
     )
     review_status = "pending_review" if is_uncertain else "auto_accepted"
     timestamp = body.timestamp or utc_now_iso()
+    stored_image_url = upload_leaf_image_if_configured(body.image_data_url, body.client_id)
 
     cursor = conn.execute(
         """
@@ -197,7 +199,7 @@ def _insert_log_record(conn, user: dict[str, Any], body: CreateLogRequest) -> di
             float(body.lng),
             body.plot_name.strip(),
             body.notes.strip(),
-            body.image_data_url,
+            stored_image_url,
             review_status,
             body.client_id,
             timestamp,
@@ -219,7 +221,17 @@ def _insert_log_record(conn, user: dict[str, Any], body: CreateLogRequest) -> di
 
 @app.get("/health")
 def health_check() -> dict[str, str]:
-    return {"status": "ok"}
+    db_mode = (
+        "supabase_postgres"
+        if config.DATABASE_URL.startswith(("postgres://", "postgresql://"))
+        else "sqlite"
+    )
+    storage_mode = (
+        "supabase_storage"
+        if config.SUPABASE_URL and config.SUPABASE_SERVICE_ROLE_KEY
+        else "inline_base64"
+    )
+    return {"status": "ok", "database": db_mode, "storage": storage_mode}
 
 
 @app.post("/auth/login")

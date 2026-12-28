@@ -1,13 +1,104 @@
-"""SQLite database initialization and query helpers for Maize Leaf Doctor."""
+"""Database initialization and query helpers (SQLite + Supabase Postgres)."""
 
 import json
+import re
 import sqlite3
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 from . import config
+
+_RETURNING_TABLES = {
+    "users",
+    "scan_logs",
+    "password_resets",
+    "audit_logs",
+    "notifications",
+    "support_messages",
+}
+_INSERT_TABLE_RE = re.compile(r"^\s*INSERT\s+INTO\s+([a-z_]\w*)\b", re.IGNORECASE)
+
+
+class _HybridRow(dict):
+    """Row mapping supporting both ``row['col']`` and positional ``row[0]`` access."""
+
+    def __init__(self, columns: list[str], values: tuple[Any, ...]):
+        super().__init__(zip(columns, values))
+        self._values = values
+
+    def __getitem__(self, key: str | int) -> Any:
+        if isinstance(key, int):
+            return self._values[key]
+        return super().__getitem__(key)
+
+
+class _PgCursorWrapper:
+    """Wraps a psycopg cursor to expose sqlite3-compatible ``fetchone``, ``fetchall``, and ``lastrowid``."""
+
+    def __init__(self, cursor: Any, lastrowid: int | None = None):
+        self._cursor = cursor
+        self.lastrowid = lastrowid
+        self._columns: list[str] = (
+            [desc[0] for desc in cursor.description] if cursor.description else []
+        )
+
+    def fetchone(self) -> _HybridRow | None:
+        row = self._cursor.fetchone()
+        if row is None:
+            return None
+        return _HybridRow(self._columns, tuple(row))
+
+    def fetchall(self) -> list[_HybridRow]:
+        rows = self._cursor.fetchall()
+        return [_HybridRow(self._columns, tuple(r)) for r in rows]
+
+
+class _PgConnectionWrapper:
+    """Wraps a psycopg connection to translate ``?`` placeholders and ``INSERT ... RETURNING id``."""
+
+    def __init__(self, pg_conn: Any):
+        self._conn = pg_conn
+
+    def execute(self, sql: str, params: tuple[Any, ...] | list[Any] = ()) -> _PgCursorWrapper:
+        translated = sql.replace("?", "%s")
+        lastrowid: int | None = None
+        insert_match = _INSERT_TABLE_RE.match(translated)
+        needs_returning = (
+            insert_match is not None
+            and insert_match.group(1).lower() in _RETURNING_TABLES
+            and "returning" not in translated.lower()
+        )
+        if needs_returning:
+            translated = f"{translated.rstrip().rstrip(';')} RETURNING id"
+
+        cur = self._conn.execute(translated, tuple(params) if params else ())
+        if needs_returning:
+            row = cur.fetchone()
+            if row:
+                lastrowid = int(row[0])
+        return _PgCursorWrapper(cur, lastrowid=lastrowid)
+
+    def executescript(self, script: str) -> None:
+        for stmt in script.split(";"):
+            cleaned = stmt.strip()
+            if cleaned:
+                self._conn.execute(cleaned)
+
+    def commit(self) -> None:
+        self._conn.commit()
+
+    def rollback(self) -> None:
+        self._conn.rollback()
+
+    def close(self) -> None:
+        self._conn.close()
+
+
+def _is_postgres(db_path: Path | None = None) -> bool:
+    return db_path is None and config.DATABASE_URL.startswith(("postgres://", "postgresql://"))
 
 
 def utc_now_iso() -> str:
@@ -15,7 +106,13 @@ def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _connect(db_path: Path | None = None) -> sqlite3.Connection:
+def _connect(db_path: Path | None = None) -> Any:
+    if _is_postgres(db_path):
+        import psycopg  # type: ignore[import-not-found]
+
+        pg_conn = psycopg.connect(config.DATABASE_URL, autocommit=False)
+        return _PgConnectionWrapper(pg_conn)
+
     resolved_path = db_path or config.DB_PATH
     resolved_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(resolved_path), check_same_thread=False)
@@ -25,8 +122,8 @@ def _connect(db_path: Path | None = None) -> sqlite3.Connection:
 
 
 @contextmanager
-def get_db(db_path: Path | None = None) -> Iterator[sqlite3.Connection]:
-    """Yield a transactional SQLite connection."""
+def get_db(db_path: Path | None = None) -> Generator[Any, None, None]:
+    """Yield a transactional database connection (Supabase Postgres or local SQLite)."""
     conn = _connect(db_path)
     try:
         yield conn
@@ -52,7 +149,7 @@ def _load_seed_advice() -> dict[str, Any]:
     }
 
 
-def _seed_users(conn: sqlite3.Connection, hash_password_fn) -> None:
+def _seed_users(conn: Any, hash_password_fn) -> None:
     existing = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     if existing > 0:
         return
@@ -73,7 +170,7 @@ def _seed_users(conn: sqlite3.Connection, hash_password_fn) -> None:
         )
 
 
-def _seed_advice(conn: sqlite3.Connection) -> None:
+def _seed_advice(conn: Any) -> None:
     existing = conn.execute("SELECT COUNT(*) FROM treatment_advice").fetchone()[0]
     if existing > 0:
         return
@@ -100,9 +197,20 @@ def _seed_advice(conn: sqlite3.Connection) -> None:
         )
 
 
+def _init_postgres_schema(conn: _PgConnectionWrapper) -> None:
+    schema_path = Path(__file__).resolve().parent / "supabase_schema.sql"
+    conn.executescript(schema_path.read_text(encoding="utf-8"))
+
+
 def init_db(hash_password_fn, db_path: Path | None = None) -> None:
-    """Create SQLite schema if missing and seed initial users and treatment advice."""
+    """Create schema if missing (Postgres or SQLite) and seed initial users and treatment advice."""
     with get_db(db_path) as conn:
+        if _is_postgres(db_path):
+            _init_postgres_schema(conn)
+            _seed_users(conn, hash_password_fn)
+            _seed_advice(conn)
+            return
+
         conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS users (
@@ -258,7 +366,7 @@ def init_db(hash_password_fn, db_path: Path | None = None) -> None:
         _seed_advice(conn)
 
 
-def serialize_advice_row(row: sqlite3.Row) -> dict[str, Any]:
+def serialize_advice_row(row: Any) -> dict[str, Any]:
     """Convert a treatment_advice row into an API-ready dictionary."""
     return {
         "disease_key": row["disease_key"],
@@ -271,7 +379,7 @@ def serialize_advice_row(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
-def export_advice_to_json(conn: sqlite3.Connection, out_path: Path | None = None) -> None:
+def export_advice_to_json(conn: Any, out_path: Path | None = None) -> None:
     """Persist current advice rows back to data/treatment_advice.json."""
     resolved_out = out_path or config.ADVICE_PATH
     rows = conn.execute("SELECT * FROM treatment_advice ORDER BY disease_key").fetchall()
@@ -290,7 +398,7 @@ def export_advice_to_json(conn: sqlite3.Connection, out_path: Path | None = None
 
 
 def record_audit(
-    conn: sqlite3.Connection,
+    conn: Any,
     actor: dict[str, Any],
     action: str,
     target: str = "",
@@ -306,14 +414,14 @@ def record_audit(
     )
 
 
-def get_setting(conn: sqlite3.Connection, key: str, default: str) -> str:
+def get_setting(conn: Any, key: str, default: str) -> str:
     """Fetch a persisted setting value or return default."""
     row = conn.execute("SELECT value FROM app_settings WHERE key = ?", (key,)).fetchone()
     return str(row["value"]) if row else default
 
 
 def create_notification(
-    conn: sqlite3.Connection,
+    conn: Any,
     user_id: int,
     title: str,
     message: str,
@@ -329,7 +437,7 @@ def create_notification(
     )
 
 
-def set_setting(conn: sqlite3.Connection, key: str, value: str) -> None:
+def set_setting(conn: Any, key: str, value: str) -> None:
     """Persist a setting value."""
     conn.execute(
         """
@@ -340,7 +448,7 @@ def set_setting(conn: sqlite3.Connection, key: str, value: str) -> None:
     )
 
 
-def serialize_log_row(row: sqlite3.Row) -> dict[str, Any]:
+def serialize_log_row(row: Any) -> dict[str, Any]:
     """Convert a scan_logs row into an API-ready dictionary."""
     return {
         "id": row["id"],

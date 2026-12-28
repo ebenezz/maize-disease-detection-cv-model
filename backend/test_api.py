@@ -21,6 +21,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         (Path(__file__).resolve().parent.parent / "data" / "treatment_advice.json").read_text(encoding="utf-8"),
         encoding="utf-8",
     )
+    monkeypatch.setattr(config, "DATABASE_URL", "")
     monkeypatch.setattr(config, "DB_PATH", db_file)
     monkeypatch.setattr(config, "ADVICE_PATH", advice_file)
     monkeypatch.setattr(config, "MODEL_PATH", tmp_path / "missing.tflite")
