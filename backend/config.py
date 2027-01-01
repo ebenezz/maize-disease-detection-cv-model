@@ -44,6 +44,14 @@ SUPABASE_SERVICE_ROLE_KEY = (
 ).strip()
 SUPABASE_STORAGE_BUCKET = os.environ.get("SUPABASE_STORAGE_BUCKET", "maize-leaf-images").strip()
 
+# Gmail App Password / SMTP Email Notifications (optional)
+SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
+SMTP_USER = os.environ.get("SMTP_USER", "").strip()
+SMTP_APP_PASSWORD = (os.environ.get("SMTP_APP_PASSWORD") or os.environ.get("SMTP_PASSWORD") or "").strip()
+SMTP_FROM_EMAIL = (os.environ.get("SMTP_FROM_EMAIL") or SMTP_USER).strip()
+SMTP_FROM_NAME = os.environ.get("SMTP_FROM_NAME", "Maize Leaf Doctor").strip()
+
 DEFAULT_CLASSES = [
     "Healthy",
     "Common Rust",

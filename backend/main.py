@@ -34,6 +34,7 @@ from .db import (
     utc_now_iso,
 )
 from .inference import predictor
+from .mailer import is_smtp_configured, send_email, send_email_async
 from .storage import upload_leaf_image_if_configured
 
 
@@ -231,7 +232,13 @@ def health_check() -> dict[str, str]:
         if config.SUPABASE_URL and config.SUPABASE_SERVICE_ROLE_KEY
         else "inline_base64"
     )
-    return {"status": "ok", "database": db_mode, "storage": storage_mode}
+    email_mode = "smtp_configured" if is_smtp_configured() else "demo_only"
+    return {
+        "status": "ok",
+        "database": db_mode,
+        "storage": storage_mode,
+        "email": email_mode,
+    }
 
 
 @app.post("/auth/login")
@@ -342,6 +349,22 @@ def forgot_password(body: ForgotPasswordRequest) -> dict[str, Any]:
             """,
             (email, code, expires_at, now.isoformat()),
         )
+
+    sent = send_email(
+        email,
+        "Maize Leaf Doctor — Password Reset Code",
+        f"Your 6-digit password reset code is: {code}\n\nThis code expires in 15 minutes.",
+        (
+            "<p>Your 6-digit password reset code is:</p>"
+            f"<h2 style='letter-spacing:4px;color:#1b4332'>{code}</h2>"
+            "<p>This code expires in 15 minutes.</p>"
+        ),
+    )
+    if sent:
+        return {
+            "message": "Reset code sent to your email address (valid for 15 minutes).",
+            "demo_reset_code": None,
+        }
 
     return {
         "message": "Reset code generated (valid for 15 minutes). Demo mode displays the code directly.",
@@ -809,22 +832,28 @@ def review_scan(
         )
         updated = conn.execute("SELECT * FROM scan_logs WHERE id = ?", (log_id,)).fetchone()
         if existing["user_id"]:
+            farmer_row = conn.execute("SELECT email FROM users WHERE id = ?", (existing["user_id"],)).fetchone()
             if body.action == "retake_requested":
-                create_notification(
-                    conn,
-                    existing["user_id"],
-                    f"Photo Retake Requested (Scan #{log_id})",
-                    body.review_notes.strip() or f"{reviewer['name']} requested a clearer photo in better daylight.",
-                    "/farmer/history",
-                )
+                notif_title = f"Photo Retake Requested (Scan #{log_id})"
+                notif_msg = body.review_notes.strip() or f"{reviewer['name']} requested a clearer photo in better daylight."
             else:
                 urgency_label = body.review_urgency.replace("_", " ").upper()
-                create_notification(
-                    conn,
-                    existing["user_id"],
-                    f"Agronomist Review ({urgency_label})",
-                    f"{reviewer['name']} marked Scan #{log_id} as {final_label}.",
-                    "/farmer/history",
+                notif_title = f"Agronomist Review ({urgency_label})"
+                notif_msg = f"{reviewer['name']} marked Scan #{log_id} as {final_label}."
+                if body.review_notes.strip():
+                    notif_msg = f"{notif_msg} Note: {body.review_notes.strip()}"
+            create_notification(
+                conn,
+                existing["user_id"],
+                notif_title,
+                notif_msg,
+                "/farmer/history",
+            )
+            if farmer_row and farmer_row["email"]:
+                send_email_async(
+                    farmer_row["email"],
+                    f"Maize Leaf Doctor — {notif_title}",
+                    notif_msg,
                 )
     return serialize_log_row(updated)
 
@@ -835,15 +864,20 @@ def broadcast_field_advisory(
     reviewer: dict[str, Any] = Depends(require_roles("agronomist", "super_admin")),
 ) -> dict[str, Any]:
     with get_db() as conn:
-        farmers = conn.execute("SELECT id FROM users WHERE role = 'farmer' AND is_active = 1").fetchall()
+        farmers = conn.execute("SELECT id, email FROM users WHERE role = 'farmer' AND is_active = 1").fetchall()
+        title = f"Field Advisory: {body.title.strip()}"
+        message = f"{body.message.strip()} — {reviewer['name']}"
         for farmer in farmers:
             create_notification(
                 conn,
                 farmer["id"],
-                f"Field Advisory: {body.title.strip()}",
-                f"{body.message.strip()} — {reviewer['name']}",
+                title,
+                message,
                 "/farmer/guide",
             )
+        farmer_emails = [f["email"] for f in farmers if f["email"]]
+    if farmer_emails:
+        send_email_async(farmer_emails, f"Maize Leaf Doctor — {title}", message)
     return {"sent_count": len(farmers)}
 
 
